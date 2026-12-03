@@ -186,6 +186,15 @@ class CleaningRecipe(BaseModel):
     mapping: CleaningMapping | None = None
 
 
+class RegisteredRecipe(CleaningRecipe):
+    """목록·등록 응답 — 등록 때 중앙이 만든 규칙 지문을 함께 싣는다.
+
+    단일 조회 본문은 지문 대상 그대로라 recipe_hash를 싣지 않는다(사일로가 그 본문으로 다시 계산).
+    """
+
+    recipe_hash: Fingerprint
+
+
 class CleaningExecutionOptions(BaseModel):
     scheduled_at: str | None = None
     interval_seconds: int | None = Field(default=None, ge=1)
@@ -258,6 +267,7 @@ class CleaningJob(CleaningExecutionOptions):
     job_id: str
     recipe_name: str
     recipe_version: str
+    recipe_hash: Fingerprint | None = None  # 생성 때 고정한 규칙 지문 (이전 작업은 없음)
     group_id: str
     dataset_label: str
     status: JobStatus

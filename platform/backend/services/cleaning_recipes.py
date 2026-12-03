@@ -229,12 +229,19 @@ _SOURCE_PARAMS: dict[str, tuple[str, str]] = {
 
 
 def validate_step_params(step_type: str, params: dict[str, Any]) -> None:
-    """레시피 등록 시 호출 — 누락된 필수 파라미터를 사전에 거부"""
+    """레시피 등록 시 호출 — 누락된 필수 파라미터와 허용값 밖 설정을 사전에 거부"""
     if step_type not in STEP_CATALOG:
         raise ValueError(f"지원하지 않는 step: {step_type}")
     missing = [k for k in required_params(step_type) if k not in params]
     if missing:
         raise ValueError(f"'{step_type}' 누락 필수 파라미터: {missing}")
+    for spec in STEP_CATALOG[step_type]["params"]:
+        allowed = [c["value"] for c in spec["allowed"] or []]
+        if allowed and spec["name"] in params and params[spec["name"]] not in allowed:
+            raise ValueError(
+                f"'{step_type}' {spec['label']}({spec['name']}) 값 {params[spec['name']]!r}은 "
+                f"허용값 {allowed} 밖입니다"
+            )
 
 
 def validate_mapping_usage(

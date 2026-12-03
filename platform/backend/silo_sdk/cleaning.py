@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import re
 from dataclasses import dataclass
@@ -200,6 +202,40 @@ _MULTI_SOURCE_STEPS = {
 
 # 서버 services.cleaning_recipes.STEP_CATALOG 와 같아야 한다 (테스트로 고정)
 SUPPORTED_STEPS = (*_SINGLE_TABLE_STEPS, *_MULTI_SOURCE_STEPS, "validate_schema")
+# (단계, 매개변수) → 허용값. 서버 설명표의 allowed와 같아야 한다 (테스트로 고정)
+ALLOWED_VALUES: dict[tuple[str, str], tuple[str, ...]] = {
+    ("normalize", "method"): ("zscore", "minmax"),
+    ("cast", "to"): tuple(_CAST_MAP),
+}
+
+
+def check_allowed(steps: list[dict[str, Any]]) -> None:
+    """허용값 밖 설정이면 실행 전에 CleaningError (예: normalize 'min-max'를 z-score로 돌리지 않음)"""
+    for index, step in enumerate(steps):
+        params = step.get("params", {})
+        for (step_type, name), allowed in ALLOWED_VALUES.items():
+            if step.get("type") == step_type and name in params and params[name] not in allowed:
+                raise CleaningError(
+                    f"{index + 1}번째 단계 '{step_type}'의 {name} 값 {params[name]!r}은 "
+                    f"허용값 {list(allowed)} 밖입니다"
+                )
+
+
+def recipe_hash(recipe: dict[str, Any]) -> str:
+    """규칙 지문 — 중앙 등록 지문·cleaning_output 매니페스트와 같은 정규 JSON sha256"""
+    encoded = json.dumps(recipe, sort_keys=True, ensure_ascii=False, allow_nan=False,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def verify_recipe(recipe: dict[str, Any], expected_hash: str) -> None:
+    """실행 전 대조 — 받은 규칙의 지문이 작업이 고정한 지문과 다르거나 허용값 밖이면 실행하지 않는다"""
+    actual = recipe_hash(recipe)
+    if actual != expected_hash:
+        raise CleaningError(
+            f"정제 규칙 지문 불일치 — 작업 고정 {expected_hash[:12]}…, 받은 규칙 {actual[:12]}…"
+        )
+    check_allowed(recipe.get("steps", []))
 
 
 def _merge(counters: dict[str, int], extra: dict[str, int]) -> None:
@@ -223,8 +259,10 @@ def apply_recipe(
     (`<step>.<항목>` → 건수)이다. cleaned_rows는 호출자가 로컬에서만 쓴다.
 
     Raises:
-        CleaningError: 매핑표 누락·원천 누락·단계 순서 오류·유효 행 0건 등 정제 전체 실패.
+        CleaningError: 허용값 밖 설정·매핑표 누락·원천 누락·단계 순서 오류·유효 행 0건 등
+            정제 전체 실패.
     """
+    check_allowed(steps)
     if isinstance(data, dict):
         tables = {name: list(rows) for name, rows in data.items()}
         current: str | None = None

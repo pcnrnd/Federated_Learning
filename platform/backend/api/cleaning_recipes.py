@@ -3,7 +3,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from models.cleaning_schemas import CleaningRecipe, CleaningRecipeRequest, StepCatalogEntry
+from models.cleaning_schemas import (
+    CleaningRecipe,
+    CleaningRecipeRequest,
+    RegisteredRecipe,
+    StepCatalogEntry,
+)
 from services import cleaning_recipe_service
 from services.cleaning_recipes import step_catalog
 
@@ -16,18 +21,18 @@ def list_steps_endpoint() -> list[StepCatalogEntry]:
     return step_catalog()
 
 
-@router.get("", response_model=list[CleaningRecipe])
-def list_recipes_endpoint() -> list[CleaningRecipe]:
+@router.get("", response_model=list[RegisteredRecipe])
+def list_recipes_endpoint() -> list[RegisteredRecipe]:
     return cleaning_recipe_service.list_recipes()
 
 
-@router.post("", response_model=CleaningRecipe, status_code=201)
-def register_recipe_endpoint(request: CleaningRecipeRequest) -> CleaningRecipe:
+@router.post("", response_model=RegisteredRecipe, status_code=201)
+def register_recipe_endpoint(request: CleaningRecipeRequest) -> RegisteredRecipe:
     return cleaning_recipe_service.register_recipe(request)
 
 
-@router.get("/{name}/versions", response_model=list[CleaningRecipe])
-def list_versions_endpoint(name: str) -> list[CleaningRecipe]:
+@router.get("/{name}/versions", response_model=list[RegisteredRecipe])
+def list_versions_endpoint(name: str) -> list[RegisteredRecipe]:
     return cleaning_recipe_service.list_versions(name)
 
 
