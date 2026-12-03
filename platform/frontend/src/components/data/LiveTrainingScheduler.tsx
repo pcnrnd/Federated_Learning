@@ -8,6 +8,10 @@ import { useSiloStore } from '@/store/useSiloStore'
 export { liveTrainingRequest } from '@/lib/liveTraining'
 
 export function LiveRoundResult({ round }: { round: TrainingRoundSummary }) {
+  if (round.result?.model_sha256) return <>
+    <p>영속 결과: {round.result.result_id} · checksum {round.result.checksum}</p>
+    <p>나무 {round.result.parameter_dim}개 · 모델 sha256 {round.result.model_sha256}</p>
+  </>
   return round.result?.parameters?.length ? <>
     <p>영속 결과: {round.result.result_id} · checksum {round.result.checksum}</p>
     <p>파라미터 [{round.result.parameters.join(', ')}]</p>

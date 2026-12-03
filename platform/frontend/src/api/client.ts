@@ -273,6 +273,8 @@ export interface RidgeResultApi {
   format: string
   features: string[] | null
   target: string | null
+  // XGBoost 결과: parameters는 비고 parameter_dim = 나무 수, 모델 파일 sha256
+  model_sha256?: string | null
 }
 
 export interface TrainingJobApi {

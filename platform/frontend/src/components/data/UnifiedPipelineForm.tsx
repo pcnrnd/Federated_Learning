@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { CleaningFields } from '@/components/recipes/CleaningFields'
+import { TrainingModelFields } from '@/components/data/TrainingModelFields'
 import { liveTrainingRequest } from '@/lib/liveTraining'
 import {
   initialTrainingDraftRecord,
   MAIN_PIPELINE_FIELD_IDS,
-  TRAINING_FORM_FIELDS,
 } from '@/lib/pipelineFields'
 import {
   LIVE_CRON_FIELD_REASON,
@@ -212,20 +212,9 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
       </details>
 
       <details id="pipe-training-advanced" className="parity-advanced-section">
-        <summary>고급 · 실서버 연합 학습 (LiveTrainingScheduler)</summary>
+        <summary>고급 · 실서버 연합 학습</summary>
         <div className="model-form-grid">
-          {TRAINING_FORM_FIELDS.map(([key, label]) => (
-            <label key={key} className="control-group">
-              {label}
-              <input
-                id={`pipe-training-${key}`}
-                className="model-input"
-                value={trainingDraft[key]}
-                disabled={!liveEditable}
-                onChange={(event) => setTrainingDraft({ ...trainingDraft, [key]: event.target.value })}
-              />
-            </label>
-          ))}
+          <TrainingModelFields draft={trainingDraft} onChange={setTrainingDraft} disabled={!liveEditable} />
           <label className="control-group">
             학습 루트 그룹
             <select
