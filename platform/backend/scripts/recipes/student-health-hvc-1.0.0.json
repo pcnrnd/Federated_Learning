@@ -1,0 +1,292 @@
+{
+  "name": "student-health-hvc",
+  "version": "1.0.0",
+  "description": "학생건강검사 2025 원천 5개(학교급별 신체발달 표 3개·설문 표·혈압 기록)를 수평·수직·교차 결합하고 최종 검사",
+  "steps": [
+    {
+      "type": "map_schema",
+      "params": {
+        "sources": [
+          "body_elementary",
+          "body_middle",
+          "body_high",
+          "survey"
+        ]
+      }
+    },
+    {
+      "type": "union_sources",
+      "params": {
+        "sources": [
+          "body_elementary",
+          "body_middle",
+          "body_high"
+        ],
+        "keys": [
+          "학생키"
+        ],
+        "into": "body"
+      }
+    },
+    {
+      "type": "join_sources",
+      "params": {
+        "left": "body",
+        "right": "survey",
+        "keys": [
+          "학생키"
+        ],
+        "into": "base"
+      }
+    },
+    {
+      "type": "parse_records",
+      "params": {
+        "source": "bp_records",
+        "into": "bp"
+      }
+    },
+    {
+      "type": "reconcile",
+      "params": {
+        "target": "base",
+        "sources": [
+          "bp"
+        ],
+        "columns": [
+          "수축기혈압",
+          "이완기혈압"
+        ],
+        "priority": [
+          "base",
+          "bp"
+        ],
+        "tolerance": 1.0,
+        "into": "merged"
+      }
+    },
+    {
+      "type": "validate_schema",
+      "params": {}
+    }
+  ],
+  "mapping": {
+    "key": "학생키",
+    "common_schema": {
+      "학생키": {
+        "type": "str"
+      },
+      "시도": {
+        "type": "str"
+      },
+      "학교급": {
+        "type": "int",
+        "min": 1,
+        "max": 3
+      },
+      "학년": {
+        "type": "int",
+        "min": 1,
+        "max": 12
+      },
+      "성별": {
+        "type": "int",
+        "min": 1,
+        "max": 2
+      },
+      "키": {
+        "type": "float"
+      },
+      "몸무게": {
+        "type": "float"
+      },
+      "체질량지수": {
+        "type": "int",
+        "min": 0,
+        "max": 3
+      },
+      "라면": {
+        "type": "int"
+      },
+      "음료수": {
+        "type": "int"
+      },
+      "패스트푸드": {
+        "type": "int"
+      },
+      "육류": {
+        "type": "int"
+      },
+      "우유유제품": {
+        "type": "int"
+      },
+      "과일": {
+        "type": "int"
+      },
+      "채소김치제외": {
+        "type": "int"
+      },
+      "아침식사": {
+        "type": "int"
+      },
+      "하루수면량": {
+        "type": "int"
+      },
+      "수축기혈압": {
+        "type": "float"
+      },
+      "이완기혈압": {
+        "type": "float"
+      }
+    },
+    "sources": {
+      "body_elementary": {
+        "columns": {
+          "학생키": "학생키",
+          "시도": "시도",
+          "학교급": "학교급",
+          "학년": "학년",
+          "성별": "성별",
+          "키": "키",
+          "몸무게": "몸무게",
+          "체질량지수": "체질량지수"
+        },
+        "units": {
+          "키": "cm",
+          "몸무게": "kg"
+        },
+        "codes": {
+          "성별": "sex",
+          "학교급": "school_level",
+          "체질량지수": "bmi_class"
+        }
+      },
+      "body_middle": {
+        "columns": {
+          "학생키": "학생키",
+          "시도": "시도",
+          "학교급": "학교급",
+          "학년": "학년",
+          "성별": "성별",
+          "키": "키",
+          "몸무게": "몸무게",
+          "체질량지수": "체질량지수"
+        },
+        "units": {
+          "키": "cm",
+          "몸무게": "kg"
+        },
+        "codes": {
+          "성별": "sex",
+          "학교급": "school_level",
+          "체질량지수": "bmi_class",
+          "학년": "grade_middle"
+        }
+      },
+      "body_high": {
+        "columns": {
+          "학생키": "학생키",
+          "시도": "시도",
+          "학교급": "학교급",
+          "학년": "학년",
+          "성별": "성별",
+          "키": "키",
+          "몸무게": "몸무게",
+          "체질량지수": "체질량지수"
+        },
+        "units": {
+          "키": "cm",
+          "몸무게": "kg"
+        },
+        "codes": {
+          "성별": "sex",
+          "학교급": "school_level",
+          "체질량지수": "bmi_class",
+          "학년": "grade_high"
+        }
+      },
+      "survey": {
+        "columns": {
+          "학생키": "학생키",
+          "라면": "라면",
+          "음료수": "음료수",
+          "패스트푸드": "패스트푸드",
+          "육류": "육류",
+          "우유유제품": "우유유제품",
+          "과일": "과일",
+          "채소김치제외": "채소김치제외",
+          "아침식사": "아침식사",
+          "하루수면량": "하루수면량"
+        }
+      },
+      "bp_records": {
+        "format": "records",
+        "columns": {
+          "학생키": "학생키"
+        },
+        "attribute_field": "검사항목",
+        "attribute_codes": "bp_item",
+        "value_field": "값",
+        "unit_field": "단위",
+        "time_field": "검진일"
+      }
+    },
+    "units": {
+      "키": {
+        "cm": {
+          "scale": 1.0,
+          "offset": 0.0
+        }
+      },
+      "몸무게": {
+        "kg": {
+          "scale": 1.0,
+          "offset": 0.0
+        }
+      },
+      "수축기혈압": {
+        "mmHg": {
+          "scale": 1.0,
+          "offset": 0.0
+        }
+      },
+      "이완기혈압": {
+        "mmHg": {
+          "scale": 1.0,
+          "offset": 0.0
+        }
+      }
+    },
+    "codes": {
+      "sex": {
+        "남": 1,
+        "여": 2
+      },
+      "school_level": {
+        "초": 1,
+        "중": 2,
+        "고": 3
+      },
+      "grade_middle": {
+        "1": 7,
+        "2": 8,
+        "3": 9
+      },
+      "grade_high": {
+        "1": 10,
+        "2": 11,
+        "3": 12
+      },
+      "bmi_class": {
+        "저체중": 0,
+        "정상": 1,
+        "과체중": 2,
+        "비만": 3
+      },
+      "bp_item": {
+        "수축기혈압": "수축기혈압",
+        "이완기혈압": "이완기혈압"
+      }
+    }
+  }
+}
