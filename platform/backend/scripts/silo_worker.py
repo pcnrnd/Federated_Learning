@@ -39,6 +39,7 @@ import os
 import random
 import sys
 import time
+import urllib.request
 
 from silo_sdk import SiloClient, apply_recipe, synthetic, train_ridge
 from silo_sdk.resources import sample_resources
@@ -291,6 +292,34 @@ def run_align(args: argparse.Namespace) -> None:
 
 
 # ---------- 사일로 자기 cgroup 리소스 실측 ----------
+
+
+HDFS_NAMENODE_JMX = "http://127.0.0.1:9870/jmx?qry="
+HDFS_DATANODE_JMX = "http://127.0.0.1:9864/jmx?qry="
+
+
+def _jmx_bean(base: str, name: str) -> dict:
+    """사일로 안 HDFS JMX 빈 하나. 꺼져 있거나 응답이 이상하면 빈 dict."""
+    try:
+        with urllib.request.urlopen(base + name, timeout=2) as resp:
+            beans = json.load(resp).get("beans") or [{}]
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return beans[0] if isinstance(beans[0], dict) else {}
+
+
+def sample_storage() -> dict | None:
+    """사일로 안 HDFS의 실제 구성 값(데이터노드·디스크·블록 수). 하나도 못 재면 None."""
+    state = _jmx_bean(HDFS_NAMENODE_JMX, "Hadoop:service=NameNode,name=FSNamesystemState")
+    fs = _jmx_bean(HDFS_NAMENODE_JMX, "Hadoop:service=NameNode,name=FSNamesystem")
+    info = _jmx_bean(HDFS_DATANODE_JMX, "Hadoop:service=DataNode,name=DataNodeInfo")
+    try:
+        disks = len(json.loads(info["VolumeInfo"])) if info.get("VolumeInfo") else None
+    except (TypeError, ValueError):
+        disks = None
+    storage = {"datanodes": state.get("NumLiveDataNodes"), "disks": disks,
+               "blocks": fs.get("BlocksTotal")}
+    return storage if any(v is not None for v in storage.values()) else None
 
 
 def _is_transient(exc: BaseException) -> bool:

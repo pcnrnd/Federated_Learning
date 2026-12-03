@@ -169,7 +169,7 @@ def _persist_sqlite(sample: ResourceSample) -> None:
                     sample.timestamp,
                     json.dumps(sample.model_dump(include={
                         "measurement_scope", "unavailable", "capabilities", "cpu_cores",
-                        "mem_used_bytes", "mem_limit_bytes",
+                        "mem_used_bytes", "mem_limit_bytes", "storage",
                     })),
                 ),
             )
@@ -358,6 +358,7 @@ def usage_summary() -> list[ResourceUsageSummary]:
                 cpu_cores=sample.cpu_cores,
                 mem_used_bytes=sample.mem_used_bytes,
                 mem_limit_bytes=sample.mem_limit_bytes,
+                storage=sample.storage,
             )
         )
     summaries.sort(key=lambda s: s.silo_id)
