@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 RoundStatus = Literal["open", "aggregating", "completed", "failed"]
 JobScheduleKind = Literal["manual", "chain", "interval"]
@@ -80,6 +80,34 @@ class LiveLearning(BaseModel):
         return self
 
 
+class XgbLearning(BaseModel):
+    """XGBoost 배깅 모델 공간(solver xgboost_v1, 결과 형식 xgb-bagging-v1, engine=flower만).
+
+    라운드마다 사일로가 같은 시작 모델에서 local_rounds번 부스팅해 새 나무(local_rounds × num_class개)만
+    돌려주고, 서버가 silo_id 순서로 이어 붙인다. 시작 모델은 첫 라운드면 나무 0개 모델, parent_round_id가
+    있으면 그 라운드 결과 모델이다. 정답 열(target)은 0 ~ num_class-1 정수다.
+    """
+    solver: Literal["xgboost_v1"]
+    features: list[str] = Field(min_length=1)
+    target: str
+    num_class: int = Field(default=4, ge=2, le=100, strict=True)
+    max_depth: int = Field(default=4, ge=1, le=16, strict=True)
+    eta: float = Field(default=0.3, gt=0, le=1, allow_inf_nan=False)
+    local_rounds: int = Field(default=2, ge=1, le=50, strict=True)
+    seed: int = Field(default=0, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def space(self):
+        if (any(not f for f in self.features) or len(set(self.features)) != len(self.features)
+                or not self.target or self.target in self.features):
+            raise ValueError("특징/타깃 이름은 비어 있거나 겹칠 수 없습니다")
+        return self
+
+
+# solver가 없으면 ridge(기존 기록·요청 호환), solver가 xgboost_v1이면 XGBoost
+Learning = LiveLearning | XgbLearning
+
+
 class TrainingRoundCreate(BaseModel):
     """학습 라운드 생성 요청"""
 
@@ -91,7 +119,7 @@ class TrainingRoundCreate(BaseModel):
     cleaning_job_id: str | None = Field(
         default=None, description="학습 입력을 만든 성공 정제 작업 — 보존 출력 스냅샷 사용"
     )
-    learning: LiveLearning | None = None
+    learning: Learning | None = None
     parent_round_id: str | None = None
     worker_endpoints: dict[str, str] = Field(default_factory=dict)
 
@@ -182,9 +210,10 @@ class TrainingRound(BaseModel):
     cleaning_stats: dict[str, dict[str, float | int]] = Field(default_factory=dict)
     cleaning_job_id: str | None = None  # 학습 입력을 만든 정제 작업 (None = 연결 없음)
     cleaning_snapshot: dict[str, dict[str, str | int | None]] | None = None
-    learning: LiveLearning | None = None
+    learning: Learning | None = None
     parent_round_id: str | None = None
     base_parameters: list[float] | None = None
+    base_model_b64: str | None = None  # xgboost_v1: 시작 모델 JSON(base64). base_checksum = 그 sha256
     base_checksum: str | None = None
     space_checksum: str | None = None
     transport_snapshot: dict[str, str] = Field(default_factory=dict)
@@ -199,7 +228,15 @@ class TrainingRound(BaseModel):
 
 
 class AggregateResult(BaseModel):
-    """FedAvg 집계 결과 (외부 다운로드용)"""
+    """라운드 집계 결과 (외부 다운로드용)
+
+    format별 칸:
+      * parameters-v1·ridge-v1 — parameters = 집계 가중치, parameter_dim = 그 길이, checksum = 가중치 checksum
+      * xgb-bagging-v1 — parameters = [], parameter_dim = 모델의 나무 수,
+        model_b64 = 이어 붙인 모델 JSON(base64), model_sha256 = 그 바이트의 sha256 = checksum,
+        base_checksum = 시작 모델 sha256(다음 라운드 base_checksum = 이 라운드 model_sha256),
+        origins = 사일로 원기여(새 나무 본문 trees_b64는 빼고 trees_sha256만)
+    """
 
     round_id: str
     parameter_dim: int
@@ -218,6 +255,17 @@ class AggregateResult(BaseModel):
     base_checksum: str | None = None
     space_checksum: str | None = None
     origins: list[dict[str, Any]] | None = None
+    model_b64: str | None = None
+    model_sha256: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_model(self, handler):
+        # ridge·parameters 결과의 저장·응답 본문은 칸 추가 전과 같게 둔다(ridge 결과 칸 허용 목록 유지)
+        data = handler(self)
+        for key in ("model_b64", "model_sha256"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
 
 class TrainingJobRequest(BaseModel):
@@ -243,7 +291,7 @@ class TrainingJobRequest(BaseModel):
     cleaning_job_id: str | None = Field(
         default=None, description="정제 작업 — 이 잡이 여는 라운드에 그대로 기록된다"
     )
-    learning: LiveLearning | None = None
+    learning: Learning | None = None
     worker_endpoints: dict[str, str] = Field(default_factory=dict)
     engine: TrainingEngine = Field(
         default="native", description="flower면 라운드마다 백엔드가 Flower 실행 1회를 제출(live learning 필요)"
@@ -277,7 +325,7 @@ class TrainingJob(BaseModel):
     retraining_event_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     error: str | None = None
     cleaning_job_id: str | None = None
-    learning: LiveLearning | None = None
+    learning: Learning | None = None
     worker_endpoints: dict[str, str] = Field(default_factory=dict)
     last_completed_round_id: str | None = None
     opening_intent: RoundOpeningIntent | None = None

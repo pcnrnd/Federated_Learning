@@ -1,6 +1,7 @@
-"""Live ridge 공통 wire 계약. 원시 행 없이 모델 공간/원기여를 검증한다."""
+"""Live 학습 공통 wire 계약(ridge·XGBoost). 원시 행 없이 모델 공간/원기여를 검증한다."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import math
@@ -158,3 +159,60 @@ def validate_envelope(entry, envelope):
         if envelope.get(key) != expected:
             raise ValueError(f"대표 기여 {key} 불일치")
     return rebuilt
+
+
+# ── XGBoost 배깅 결과 형식 (xgb-bagging-v1). xgboost 없이 JSON만으로 검사한다 ──
+XGB_SOLVER = "xgboost_v1"
+XGB_FORMAT = "xgb-bagging-v1"
+RIDGE_FORMAT = "ridge-v1"
+# 사일로 원기여(Flower 회신): 가중치 대신 새 나무만 담은 모델 JSON(trees_b64)과 그 sha256·나무 수.
+# 결과 origins에는 trees_b64를 빼고 남긴다.
+XGB_LEAF_FIELDS = (LEAF_FIELDS - {"parameters", "checksum"}) | {"trees_b64", "trees_sha256", "num_trees"}
+
+
+def is_xgb(entry):
+    return (entry.get("learning") or {}).get("solver") == XGB_SOLVER
+
+
+def sha256_hex(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def decode_model(model_b64):
+    try:
+        return base64.b64decode(str(model_b64), validate=True)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("모델 base64가 유효하지 않습니다") from exc
+
+
+def encode_model(raw):
+    return base64.b64encode(raw).decode("ascii")
+
+
+def model_tree_count(raw):
+    """XGBoost 모델 JSON의 나무 수(gbtree_model_param.num_trees = trees 길이)."""
+    try:
+        model = json.loads(raw)["learner"]["gradient_booster"]["model"]
+        count = int(model["gbtree_model_param"]["num_trees"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError("XGBoost 모델 JSON 형식이 아닙니다") from exc
+    if count != len(model["trees"]):
+        raise ValueError("모델 나무 수 불일치")
+    return count
+
+
+def check_xgb_result(result):
+    """xgb-bagging-v1 결과 무결성 검사 → 모델 바이트. 등록(X7)과 결과 조회가 같은 검사를 쓴다."""
+    if result.get("format") != XGB_FORMAT or (result.get("learning") or {}).get("solver") != XGB_SOLVER:
+        raise ValueError("xgb-bagging-v1 결과가 아닙니다")
+    if result.get("parameters") != []:
+        raise ValueError("XGBoost 결과에는 가중치 벡터가 없습니다")
+    raw = decode_model(result.get("model_b64"))
+    if not (sha256_hex(raw) == result.get("model_sha256") == result.get("checksum")):
+        raise ValueError("모델 sha256 불일치")
+    if model_tree_count(raw) != result.get("parameter_dim"):
+        raise ValueError("parameter_dim과 모델 나무 수 불일치")
+    base = result.get("base_checksum")
+    if not isinstance(base, str) or len(base) != 64 or any(c not in "0123456789abcdef" for c in base):
+        raise ValueError("시작 모델 sha256 형식 불일치")
+    return raw
