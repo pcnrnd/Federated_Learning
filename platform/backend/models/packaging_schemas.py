@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-Framework = Literal["pytorch", "onnx", "tensorflow", "ridge"]
+Framework = Literal["pytorch", "onnx", "tensorflow", "ridge", "xgboost"]
 DeploymentStrategyName = Literal["realtime", "batch", "edge"]
 DeploymentStatus = Literal["pending", "running", "failed", "rolled_back", "stopped"]
 
@@ -16,7 +16,7 @@ class ModelRegisterRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=64)
     version: str = Field(..., description="SemVer 형식 (예: 1.2.3)")
     framework: Framework
-    weights_path: str = Field(..., description="가중치 파일 경로 (.pt/.pth/.onnx)")
+    weights_path: str = Field(..., description="가중치 파일 경로 (.pt/.pth/.onnx, xgboost는 model.json)")
     input_schema: dict[str, Any] = Field(default_factory=dict)
     output_schema: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
