@@ -202,10 +202,11 @@ export const MONITOR_PREVIEW_POINTS = [
   { round: 12, throughput: 268, latency: 51, drift: 0.34 },
 ] as const
 
-export const TAB_META: Record<TabId, { title: string; desc: string; icon: string }> = {
+export const TAB_META: Record<TabId, { title: string; desc: string; liveDesc?: string; icon: string }> = {
   dashboard: {
     title: '메인 대시보드',
     desc: '연합컴퓨팅 시스템의 토폴로지와 학습 사이클을 시뮬레이션하고 통제합니다.',
+    liveDesc: '연합컴퓨팅 시스템의 토폴로지와 학습 사이클을 살펴보고 통제합니다.',
     icon: 'fa-chart-pie',
   },
   nodes: {

@@ -30,12 +30,12 @@ function LiveCleaningJobsTable() {
         <table className="model-table cleaning-jobs-table">
           <thead>
             <tr>
-              <th>잡 ID</th>
+              <th>작업 이름</th>
               <th>레시피</th>
               <th>데이터셋</th>
               <th>상태</th>
               <th className="ta-right">행수 (입력→출력)</th>
-              <th>step 카운터</th>
+              <th>단계별 건수</th>
             </tr>
           </thead>
           <tbody>

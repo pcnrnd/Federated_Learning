@@ -84,7 +84,7 @@ test('live 빌드는 서버 202/building을 유지하고 demo timer로 완료시
   expect(store.getState().packages[id]).toMatchObject({ state: 'building', imageTag: 'actual-tag' })
 })
 
-test('완료 목록은 실제 ridge 결과만 선택 가능하게 하고 잘못된 결과는 제외한다', async () => {
+test('완료 목록은 실제 등록 가능한 결과만 선택 가능하게 하고 잘못된 결과는 제외한다', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify([
     { round_id: 'valid', status: 'completed', result: { format: 'ridge-v1', result_id: 'stored' } },
     { round_id: 'legacy', status: 'completed', result: null },
@@ -93,6 +93,25 @@ test('완료 목록은 실제 ridge 결과만 선택 가능하게 하고 잘못�
   const store = await liveStore()
   await store.getState().loadLiveModelResults()
   expect(store.getState().liveModelResults.map((round) => round.round_id)).toEqual(['valid'])
+})
+
+test('XGBoost 완료 결과도 목록에 나무 수와 함께 뜨고 결과 라운드로 등록을 요청한다', async () => {
+  const writes: Array<{ url: string; body: unknown }> = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') { writes.push({ url, body: JSON.parse(init.body as string) }); return new Response('{}') }
+    const rounds = [{ round_id: 'xgb-round', status: 'completed', model_name: 'm', version: '1.0.0', parent_round_id: null,
+      result: { format: 'xgb-bagging-v1', result_id: 'stored', parameter_dim: 48 } }]
+    return new Response(JSON.stringify(url.includes('/api/training-rounds') ? rounds : []))
+  }))
+  const store = await liveStore()
+  await store.getState().loadLiveModelResults()
+  const [round] = store.getState().liveModelResults
+  expect(round.round_id).toBe('xgb-round')
+  const { roundName, roundNumbers, resultKind } = await import('@/lib/screenLabels')
+  expect(roundName(round, roundNumbers([round])) + resultKind(round)).toBe('m 1.0.0 · 1라운드 · XGBoost · 나무 48개')
+  store.getState().patchLiveModelDraft({ round_id: round.round_id })
+  expect(await store.getState().createLiveModel()).toBe(true)
+  expect(writes[0]).toEqual({ url: 'http://central/api/models/from-training', body: { round_id: 'xgb-round' } })
 })
 
 test('live form과 package 실패 화면은 실제 원본/서버 오류를 표시한다', async () => {

@@ -267,6 +267,9 @@ function promoteToDeployed(models: ModelVersion[], target: ModelVersion): ModelV
   })
 }
 
+/** 서버가 완료 결과에서 바로 등록할 수 있는 형식(릿지, XGBoost) */
+const REGISTRABLE_FORMATS = ['ridge-v1', 'xgb-bagging-v1']
+
 const INITIAL_MODELS = useSimulationStore.getState().mockEnabled ? seedModels() : []
 
 export const useModelStore = create<ModelStore>((set, get) => ({
@@ -289,7 +292,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
     try {
       const results = await apiGet<TrainingRoundSummary[]>('/api/training-rounds?status=completed')
       if (current()) set({ liveModelResults: results.filter((round) => round.status === 'completed'
-        && round.result?.format === 'ridge-v1' && !!round.result.result_id) })
+        && REGISTRABLE_FORMATS.includes(round.result?.format ?? '') && !!round.result?.result_id) })
     } catch (error) {
       if (current()) set({ liveModelError: error instanceof Error ? error.message : String(error) })
     }

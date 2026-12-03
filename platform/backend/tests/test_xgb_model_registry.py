@@ -92,3 +92,14 @@ def test_predict_gap_detects_different_model_and_wrong_version(xgb_round, monkey
     assert model_registry.xgb_predict_gap(xgb_round.path.read_bytes(), start) > 1e-6
     monkeypatch.setattr(xgb, "__version__", "3.0.5")
     assert _status(lambda: model_registry.register_model(_request(xgb_round))) == 409
+
+
+def test_from_training_saves_model_and_registers_xgb(xgb_round):
+    from services import training_model_service
+
+    round_id = xgb_round.result["round_id"]
+    entry = training_model_service.register_completed_result(round_id)
+    assert entry.framework == "xgboost" and entry.name == "student-health-xgb" and entry.version == "1.0.1"
+    assert entry.metadata["model_sha256"] == xgb_round.result["model_sha256"] and entry.metadata["num_trees"] == 48
+    assert training_model_service.register_completed_result(round_id).version == entry.version
+    assert _status(lambda: training_model_service.register_completed_result(round_id, version="2.0.0")) == 409

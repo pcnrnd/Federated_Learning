@@ -17,7 +17,7 @@ export function GlobalHeader() {
     <header className="global-header glass-panel">
       <div className="page-title-area">
         <h1>{meta.title}</h1>
-        <p>{meta.desc}</p>
+        <p>{!mockEnabled && meta.liveDesc ? meta.liveDesc : meta.desc}</p>
       </div>
       <div className="header-right">
         <div className="header-metrics">

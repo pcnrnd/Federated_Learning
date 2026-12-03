@@ -61,6 +61,11 @@ export function roundName(round: TrainingRoundSummary, numbers: ReadonlyMap<stri
   return model ? `${model} · ${ordinal}` : ordinal
 }
 
+/** 결과 종류 꼬리말. XGBoost는 나무 수(parameter_dim)까지 보인다. */
+export function resultKind(round: TrainingRoundSummary): string {
+  return round.result?.format === 'xgb-bagging-v1' ? ` · XGBoost · 나무 ${round.result.parameter_dim}개` : ''
+}
+
 /** 이 라운드가 무엇에서 시작했는지. 첫 라운드는 입력한 초기값, 그다음은 직전 라운드 결과. */
 export function roundStart(round: TrainingRoundSummary, numbers: ReadonlyMap<string, number>): string {
   if (!round.base_checksum) return '기존 학습 경로'

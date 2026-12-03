@@ -462,7 +462,7 @@ export function ControlPanel() {
                 ))}
               </select>
             </label>
-            <p className="data-subhead">정제 예약 필드 (LiveCleaningScheduler 동일)</p>
+            <p className="data-subhead">정제 예약 칸</p>
             <CleaningFields
               idPrefix="control-cleaning"
               values={liveDraft}

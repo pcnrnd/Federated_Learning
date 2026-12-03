@@ -230,7 +230,7 @@ function BarCard({ snapshot, mode, onModeChange, resource, onResourceChange, unc
     <VizCard
       icon="fa-chart-column"
       title="사일로 비교"
-      desc={isSamples ? 'Sample contribution in the latest completed round.' : 'Current resource usage per silo.'}
+      desc={isSamples ? '최근 완료 라운드에서 사일로별 데이터 수 기여입니다.' : '사일로별 현재 자원 사용률입니다.'}
       toolbar={toolbar}
     >
       {slot(snapshot, isSamples ? 'roundBar' : 'resourceBar', emptyText, () =>

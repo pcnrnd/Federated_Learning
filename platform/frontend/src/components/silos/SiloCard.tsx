@@ -97,8 +97,7 @@ export function SiloCard({ silo }: SiloCardProps) {
       </p>}
 
       <div className="silo-endpoint">
-        <i className="fa-solid fa-plug" /> <span className="mono">{silo.endpoint}</span>
-        <span className="silo-interval">수집주기 {silo.collectIntervalSec}s</span>
+        <span className="silo-interval">수집주기 {silo.collectIntervalSec}초</span>
         {parentName && <span className="silo-interval">상위 {parentName}</span>}
       </div>
 

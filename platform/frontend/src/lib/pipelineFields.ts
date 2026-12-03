@@ -18,7 +18,7 @@ export const CLEANING_FORM_FIELDS = [
 ] as const
 
 export const TRAINING_FORM_FIELDS = [
-  ["job_id", "학습 작업 ID"],
+  ["job_id", "학습 작업 이름"],
   ["model_name", "등록 모델 이름"],
   ["version", "등록 모델 버전"],
   ["features", "특징 순서 (쉼표 구분)"],
