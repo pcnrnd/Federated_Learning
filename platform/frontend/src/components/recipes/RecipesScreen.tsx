@@ -5,6 +5,7 @@ import {
   fetchRecipeDetail,
   fetchRecipeVersions,
   loadRecipeCatalog,
+  loadStepCatalog,
   parseRecipeDocument,
   recipeLoadMessage,
   recipeSaveFailure,
@@ -13,7 +14,9 @@ import {
   summarizeRecipes,
   triggerRecipeDownload,
   type RecipeDraft,
+  type RecipeFieldHint,
   type RecipeRecord,
+  type StepCatalogEntry,
 } from '@/lib/recipes'
 import { RecipeEditor } from './RecipeEditor'
 import { RecipeList } from './RecipeList'
@@ -31,6 +34,9 @@ export function RecipesScreen() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [versionError, setVersionError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [fieldHints, setFieldHints] = useState<RecipeFieldHint[]>([])
+  const [catalog, setCatalog] = useState<StepCatalogEntry[]>([])
+  const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
   useEffect(() => {
     let cancelled = false
@@ -51,10 +57,27 @@ export function RecipesScreen() {
     }
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    loadStepCatalog()
+      .then((next) => {
+        if (cancelled) return
+        setCatalog(next)
+        setCatalogStatus('ready')
+      })
+      .catch(() => {
+        if (!cancelled) setCatalogStatus('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const openVersion = async (name: string, version: string) => {
     setPending(true)
     setVersionError(null)
     setFormError(null)
+    setFieldHints([])
     try {
       const listed = await fetchRecipeVersions(name)
       const detail = await fetchRecipeDetail(name, version)
@@ -77,6 +100,7 @@ export function RecipesScreen() {
   const changeDraft = (patch: Partial<RecipeDraft>) => {
     setDraft((current) => (current ? { ...current, ...patch } : current))
     setVersionError(null)
+    setFieldHints([])
   }
 
   const importFile = async (file: File) => {
@@ -91,6 +115,7 @@ export function RecipesScreen() {
       setVersions([])
       setVersionError(null)
       setFormError(null)
+      setFieldHints([])
     } catch {
       setFormError(IMPORT_MESSAGE)
     }
@@ -109,6 +134,7 @@ export function RecipesScreen() {
     setPending(true)
     setVersionError(null)
     setFormError(null)
+    setFieldHints([])
     try {
       const saved = await saveRecipe(draft)
       const next = await loadRecipeCatalog(true)
@@ -119,6 +145,7 @@ export function RecipesScreen() {
     } catch (error) {
       const failure = recipeSaveFailure(error)
       if (failure.field === 'version') setVersionError(failure.message)
+      else if (failure.hints.length) setFieldHints(failure.hints)
       else setFormError(failure.message)
     } finally {
       setPending(false)
@@ -140,6 +167,7 @@ export function RecipesScreen() {
             setVersions([])
             setVersionError(null)
             setFormError(null)
+            setFieldHints([])
           }}
         />
         <RecipeEditor
@@ -149,6 +177,9 @@ export function RecipesScreen() {
           pending={pending}
           versionError={versionError}
           formError={formError}
+          catalog={catalog}
+          catalogStatus={catalogStatus}
+          fieldHints={fieldHints}
           onVersion={(version) => {
             if (active) void openVersion(active.name, version)
           }}
@@ -157,6 +188,7 @@ export function RecipesScreen() {
             setDraft(draftFromRecipe(active))
             setVersionError(null)
             setFormError(null)
+            setFieldHints([])
           }}
           onDraftChange={changeDraft}
           onSave={() => void save()}

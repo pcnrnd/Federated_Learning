@@ -1,4 +1,5 @@
-import { canSaveRecipe, type RecipeDraft, type RecipeRecord } from '@/lib/recipes'
+import { StepEditor } from '@/components/recipes/StepEditor'
+import { canSaveRecipe, type RecipeDraft, type RecipeFieldHint, type RecipeRecord, type StepCatalogEntry } from '@/lib/recipes'
 
 interface RecipeEditorProps {
   recipe: RecipeRecord | null
@@ -7,6 +8,9 @@ interface RecipeEditorProps {
   pending: boolean
   versionError: string | null
   formError: string | null
+  catalog?: readonly StepCatalogEntry[]
+  catalogStatus?: 'loading' | 'ready' | 'error'
+  fieldHints?: readonly RecipeFieldHint[]
   onVersion: (version: string) => void
   onCopy: () => void
   onDraftChange: (patch: Partial<RecipeDraft>) => void
@@ -23,6 +27,9 @@ export function RecipeEditor({
   pending,
   versionError,
   formError,
+  catalog = [],
+  catalogStatus = 'ready',
+  fieldHints = [],
   onVersion,
   onCopy,
   onDraftChange,
@@ -131,7 +138,16 @@ export function RecipeEditor({
             />
           </label>
           <p className="desc">단계 {stepCount}개{hasMapping ? ' · 매핑표를 함께 저장합니다.' : ''}</p>
-          {stepCount === 0 ? <p className="deploy-empty">단계를 담은 JSON 파일을 가져오세요.</p> : null}
+          <StepEditor
+            steps={draft?.steps ?? recipe?.steps ?? []}
+            catalog={catalog}
+            catalogStatus={catalogStatus}
+            editable={editing && !pending}
+            hints={fieldHints}
+            mapping={draft?.mapping ?? recipe?.mapping ?? null}
+            onSteps={(steps) => onDraftChange({ steps })}
+            onMapping={(mapping) => onDraftChange({ mapping })}
+          />
           {formError ? <p className="text-red" role="alert">{formError}</p> : null}
           {editing && draft ? (
             <button type="button" className="btn btn-primary" disabled={pending || !canSaveRecipe(draft)} onClick={onSave}>

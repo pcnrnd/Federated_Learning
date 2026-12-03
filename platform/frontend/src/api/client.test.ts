@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage, cleaningErrorHints } from '@/api/client'
 
 test('오류 문구에는 HTTP 코드·경로·JSON 원문이 들어가지 않는다', () => {
   expect(apiErrorMessage('/api/packaging/build', 409, '{"detail":"실제 가중치 파일이 없거나 비어 있습니다"}'))
@@ -14,4 +14,14 @@ test('오류 문구에는 HTTP 코드·경로·JSON 원문이 들어가지 않�
   for (const status of [400, 401, 404, 409, 500]) {
     expect(apiErrorMessage('/api/silos', status, '')).not.toMatch(/HTTP|\/api\/|\{/)
   }
+})
+
+test('정제 저장 오류는 단계와 칸으로만 나눈다', () => {
+  expect(cleaningErrorHints(JSON.stringify({ detail: "'drop_nulls' 누락 필수 파라미터: ['columns']" }))).toEqual([
+    { stepType: 'drop_nulls', field: 'columns' },
+  ])
+  expect(cleaningErrorHints(JSON.stringify({ detail: "'map_schema' 단계에는 레시피 매핑표(mapping)가 필요합니다" }))).toEqual([
+    { stepType: 'map_schema', field: 'mapping' },
+  ])
+  expect(cleaningErrorHints('')).toEqual([])
 })

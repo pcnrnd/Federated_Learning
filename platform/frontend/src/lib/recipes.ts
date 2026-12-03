@@ -8,9 +8,12 @@ import {
   getCleaningRecipe,
   listCleaningRecipeVersions,
   listCleaningRecipes,
+  listCleaningSteps,
   registerCleaningRecipe,
+  type CleaningErrorHint,
   type CleaningRecipeApi,
   type CleaningRecipeWriteApi,
+  type StepCatalogApi,
 } from '@/api/client'
 
 /** 화면 문구에 그대로 두면 안 되는 단계 코드. 메시지 거름과 화면 시험이 함께 쓴다. */
@@ -69,7 +72,33 @@ export type RecipeParseResult =
   | { ok: true; draft: RecipeDraft }
   | { ok: false; message: string }
 
-export type RecipeSaveFailure = { field: 'version' | 'form'; message: string }
+export const PARAM_FIELD_HINT = '이 값을 확인해 주세요.'
+export const MAPPING_FIELD_HINT = '매핑표를 확인해 주세요.'
+
+export interface StepParamSpec {
+  name: string
+  label: string
+  type: 'column' | 'columns' | 'table' | 'tables' | 'source' | 'sources' | 'number' | 'text' | 'choice'
+  required: boolean
+  default: unknown
+  allowed: { value: string; label: string }[] | null
+}
+
+export interface StepCatalogEntry {
+  type: string
+  label: string
+  groupLabel: string
+  needsMapping: boolean
+  params: StepParamSpec[]
+}
+
+export interface RecipeFieldHint {
+  stepType: string | null
+  field: string
+  message: string
+}
+
+export type RecipeSaveFailure = { field: 'version' | 'form'; message: string; hints: RecipeFieldHint[] }
 
 const IMPORT_MESSAGE = '규칙 파일을 확인한 뒤 다시 가져오세요. 이름, 버전, 단계가 있어야 합니다.'
 const SAVE_FALLBACK = '규칙을 저장하지 못했습니다. 입력값을 확인한 뒤 다시 시도하세요.'
@@ -237,12 +266,154 @@ export function parseRecipeDocument(value: unknown): RecipeParseResult {
   }
 }
 
-/** 저장 실패를 버전 칸 또는 폼 안내로 나눈다. 409만 버전 칸이다. */
+const PARAM_TYPES = ['column', 'columns', 'table', 'tables', 'source', 'sources', 'number', 'text', 'choice'] as const
+
+/** 설명표 응답에서 화면에 필요한 이름과 칸만 남긴다. */
+export function toStepCatalog(api: StepCatalogApi): StepCatalogEntry {
+  return {
+    type: api.type,
+    label: api.label,
+    groupLabel: api.group_label,
+    needsMapping: api.needs_mapping,
+    params: api.params.map((param) => ({
+      name: param.name,
+      label: param.label,
+      type: isParamType(param.type) ? param.type : 'text',
+      required: param.required,
+      default: param.default ?? null,
+      allowed: param.allowed?.map((choice) => ({ value: choice.value, label: choice.label })) ?? null,
+    })),
+  }
+}
+
+/** 설명표 순서를 유지한 채 묶음 제목으로 나눈다. */
+export function catalogGroups(entries: readonly StepCatalogEntry[]): { groupLabel: string; steps: StepCatalogEntry[] }[] {
+  const groups: { groupLabel: string; steps: StepCatalogEntry[] }[] = []
+  for (const entry of entries) {
+    const last = groups[groups.length - 1]
+    if (!last || last.groupLabel !== entry.groupLabel) groups.push({ groupLabel: entry.groupLabel, steps: [entry] })
+    else last.steps.push(entry)
+  }
+  return groups
+}
+
+/** 단계 코드 대신 설명표의 한글 이름을 돌려준다. 표에 없으면 번호만 남긴다. */
+export function stepLabel(entries: readonly StepCatalogEntry[], type: string): string {
+  return entries.find((entry) => entry.type === type)?.label ?? '단계'
+}
+
+/** 기본값이 있는 칸만 채운 새 단계를 만든다. */
+export function stepFromCatalog(entry: StepCatalogEntry): RecipeStep {
+  const params: Record<string, unknown> = {}
+  for (const param of entry.params) {
+    if (param.default !== null && param.default !== undefined) params[param.name] = param.default
+  }
+  return { type: entry.type, params }
+}
+
+/** 단계 순서를 한 칸 올리거나 내린다. 끝을 넘기면 같은 순서를 돌려준다. */
+export function moveStep(steps: readonly RecipeStep[], index: number, direction: -1 | 1): RecipeStep[] {
+  const target = index + direction
+  if (target < 0 || target >= steps.length) return [...steps]
+  const next = [...steps]
+  const current = next[index]
+  const swapped = next[target]
+  if (!current || !swapped) return next
+  next[index] = swapped
+  next[target] = current
+  return next
+}
+
+/** 단계에서 하나를 빼 새 배열을 만든다. */
+export function removeStep(steps: readonly RecipeStep[], index: number): RecipeStep[] {
+  return steps.filter((_, stepIndex) => stepIndex !== index)
+}
+
+/** 단계 목록 끝에 하나를 붙인다. */
+export function appendStep(steps: readonly RecipeStep[], step: RecipeStep): RecipeStep[] {
+  return [...steps, step]
+}
+
+/** 칸에 입력한 글자를 저장 값으로 바꾼다. 비우면 그 칸을 뺀다. */
+export function applyParamInput(
+  params: Record<string, unknown>,
+  spec: StepParamSpec,
+  raw: string,
+): Record<string, unknown> {
+  const next = { ...params }
+  const clear = (): Record<string, unknown> => {
+    delete next[spec.name]
+    return next
+  }
+  if (spec.type === 'columns' || spec.type === 'tables' || spec.type === 'sources') {
+    const items = raw.split(',').map((item) => item.trim()).filter(Boolean)
+    if (!items.length) return clear()
+    next[spec.name] = items
+    return next
+  }
+  if (spec.type === 'number') {
+    if (raw.trim() === '') return clear()
+    const value = Number(raw)
+    if (!Number.isFinite(value)) return clear()
+    next[spec.name] = value
+    return next
+  }
+  if (spec.type === 'choice') {
+    const choice = spec.allowed?.[Number(raw)]
+    if (!choice) return clear()
+    next[spec.name] = choice.value
+    return next
+  }
+  if (raw.trim() === '') return clear()
+  next[spec.name] = raw
+  return next
+}
+
+/** 저장 값을 칸에 보여줄 글자로 바꾼다. 허용값은 목록 번호만 돌려준다. */
+export function paramInputValue(params: Record<string, unknown>, spec: StepParamSpec): string {
+  const value = params[spec.name]
+  if (spec.type === 'columns' || spec.type === 'tables' || spec.type === 'sources') {
+    return Array.isArray(value) ? value.filter((item) => typeof item === 'string').join(', ') : ''
+  }
+  if (spec.type === 'number') return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
+  if (spec.type === 'choice') {
+    const index = spec.allowed?.findIndex((choice) => choice.value === value) ?? -1
+    return index >= 0 ? String(index) : ''
+  }
+  return typeof value === 'string' ? value : ''
+}
+
+/** 한 단계의 칸 값을 바꾼 새 목록을 만든다. */
+export function replaceStepParams(steps: readonly RecipeStep[], index: number, params: Record<string, unknown>): RecipeStep[] {
+  return steps.map((step, stepIndex) => (stepIndex === index ? { ...step, params } : step))
+}
+
+/** 통합 단계가 하나라도 있으면 매핑표 칸이 필요하다. */
+export function draftNeedsMapping(steps: readonly RecipeStep[], entries: readonly StepCatalogEntry[]): boolean {
+  const needing = new Set(entries.filter((entry) => entry.needsMapping).map((entry) => entry.type))
+  return steps.some((step) => needing.has(step.type))
+}
+
+/** 저장 실패를 버전 칸, 설정 칸, 또는 폼 안내로 나눈다. 409만 버전 칸이다. */
 export function recipeSaveFailure(error: unknown): RecipeSaveFailure {
   if (error instanceof ApiStatusError && error.status === 409) {
-    return { field: 'version', message: DUPLICATE_VERSION_MESSAGE }
+    return { field: 'version', message: DUPLICATE_VERSION_MESSAGE, hints: [] }
   }
-  return { field: 'form', message: visibleRecipeMessage(error, SAVE_FALLBACK) }
+  const hints = error instanceof ApiStatusError ? fieldHints(error.hints) : []
+  if (hints.length) return { field: 'form', message: '', hints }
+  return { field: 'form', message: visibleRecipeMessage(error, SAVE_FALLBACK), hints: [] }
+}
+
+function fieldHints(hints: readonly CleaningErrorHint[]): RecipeFieldHint[] {
+  return hints.map((hint) => ({
+    stepType: hint.stepType,
+    field: hint.field,
+    message: hint.field === 'mapping' ? MAPPING_FIELD_HINT : PARAM_FIELD_HINT,
+  }))
+}
+
+function isParamType(value: string): value is StepParamSpec['type'] {
+  return (PARAM_TYPES as readonly string[]).includes(value)
 }
 
 /** 불러오기 실패를 화면 문장으로 바꾼다. 주소·단계 코드·환경 변수 이름은 빼 둔다. */
@@ -278,6 +449,26 @@ export function loadRecipeCatalog(force = false): Promise<RecipeRecord[]> {
 /** 규칙을 저장한 뒤 목록 기억을 비운다. */
 export function invalidateRecipeCatalog(): void {
   catalogCache = null
+}
+
+let stepCache: StepCatalogEntry[] | null = null
+let stepRequest: Promise<StepCatalogEntry[]> | null = null
+
+/** 단계 설명표를 한 번 가져와 잠시 기억한다. */
+export function loadStepCatalog(force = false): Promise<StepCatalogEntry[]> {
+  if (!force && stepCache) return Promise.resolve(stepCache)
+  if (!force && stepRequest) return stepRequest
+  stepRequest = listCleaningSteps()
+    .then((rows) => {
+      stepCache = rows.map(toStepCatalog)
+      stepRequest = null
+      return stepCache
+    })
+    .catch((error: unknown) => {
+      stepRequest = null
+      throw error
+    })
+  return stepRequest
 }
 
 /** 한 규칙의 버전 목록을 서버에서 다시 읽는다. */

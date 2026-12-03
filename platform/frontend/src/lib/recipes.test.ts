@@ -89,7 +89,11 @@ test('409는 버전 칸, 단계 코드가 섞인 오류는 일반 안내로 바�
   expect(recipeSaveFailure(new ApiStatusError(409, "'병원@1.0.0'은 이미 등록됨"))).toEqual({
     field: 'version',
     message: DUPLICATE_VERSION_MESSAGE,
+    hints: [],
   })
+  expect(recipeSaveFailure(new ApiStatusError(400, '입력값을 확인한 뒤 다시 시도하세요', [
+    { stepType: 'drop_nulls', field: 'columns' },
+  ])).hints[0]).toMatchObject({ field: 'columns', message: '이 값을 확인해 주세요.' })
   const leaked = recipeSaveFailure(new ApiStatusError(400, "'drop_nulls' 누락 필수 파라미터"))
   expect(leaked.field).toBe('form')
   expect(leaked.message).not.toContain('drop_nulls')
