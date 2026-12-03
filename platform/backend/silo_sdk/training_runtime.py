@@ -82,7 +82,8 @@ def train_own_leaf(entry, silo_id, data_dir):
         raise ValueError("정제 출력의 실제 사일로/작업 불일치")
     settings = entry["learning"]
     if protocol.is_xgb(entry):
-        return protocol.make_xgb_leaf(entry, silo_id, train_xgb_trees(rows, settings, entry["base_model_b64"]))
+        return protocol.make_xgb_leaf(entry, silo_id, train_xgb_trees(
+            rows, settings, entry["base_model_b64"], len(protocol.participants(entry))))
     result = train_iterative_ridge(rows, settings["features"], settings["target"],
         initial_parameters=entry["base_parameters"], l2=settings["l2"],
         step_size=settings["step_size"], steps=settings["steps"])
@@ -96,8 +97,11 @@ def _xgb_inputs(rows, settings):
     return [x for x, _ in kept], [y for _, y in kept], seen
 
 
-def train_xgb_trees(rows, settings, base_model_b64):
-    """시작 모델에서 local_rounds번 부스팅하고 새 나무만 담은 모델 JSON을 돌려준다(xgboost_v1)."""
+def train_xgb_trees(rows, settings, base_model_b64, silos=1):
+    """시작 모델에서 local_rounds번 부스팅하고 새 나무만 담은 모델 JSON을 돌려준다(xgboost_v1).
+
+    silos = 라운드 참여 스냅샷의 사일로 수(서버가 보낸 라운드 설정에서 셈). 학습률은 eta ÷ silos.
+    """
     import numpy as np
     import xgboost as xgb
 
@@ -115,7 +119,7 @@ def train_xgb_trees(rows, settings, base_model_b64):
         return float(-np.mean(np.log(np.clip(prob[np.arange(len(ys)), labels], 1e-15, 1.0))))
 
     initial = mlogloss(base)
-    booster = xgb.train(protocol.xgb_params(settings), data, num_boost_round=settings["local_rounds"],
+    booster = xgb.train(protocol.xgb_params(settings, silos), data, num_boost_round=settings["local_rounds"],
                         xgb_model=base)
     return {"sample_count": len(xs), "rows_seen": seen, "rows_excluded": seen - len(xs),
             "trees": bytes(booster[start:].save_raw("json")), "initial_objective": initial,

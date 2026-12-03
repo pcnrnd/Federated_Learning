@@ -19,7 +19,7 @@ from models.federated_schemas import TrainingJobRequest, TrainingRoundCreate, Xg
 from services import flower_engine  # noqa: E402
 from services import training_job_service as jobs  # noqa: E402
 from services import training_round_service as rounds  # noqa: E402
-from silo_sdk import training_protocol as protocol, xgb_bagging  # noqa: E402
+from silo_sdk import training_protocol as protocol, training_runtime, xgb_bagging  # noqa: E402
 from test_flower_engine import FakeFlower, flower_env  # noqa: E402,F401
 from test_live_training import seed  # noqa: E402
 
@@ -77,6 +77,42 @@ def test_two_rounds_add_48_trees_and_chain_model_sha256(tmp_path, monkeypatch):
     jobs.tick()
     assert jobs.get_job(job.job_id).status == "completed"
     assert len(fake.submitted) == 2
+
+
+def pooled_mlogloss(raw, rows, settings):
+    import numpy as np
+    xs, ys, _ = training_runtime._xgb_inputs(rows, settings)
+    booster = xgb.Booster()
+    booster.load_model(bytearray(raw))
+    prob = booster.predict(xgb.DMatrix(np.asarray(xs))).reshape(len(ys), settings["num_class"])
+    return float(-np.mean(np.log(prob[np.arange(len(ys)), ys])))
+
+
+@pytest.mark.usefixtures("flower_env")
+def test_mlogloss_falls_every_round_with_eta_split_across_silos(tmp_path, monkeypatch):
+    # 정답 x3 ∈ {0, 5, 10}(2.5·7.5 행은 제외) → 3개 클래스가 섞인 실제 분류
+    learning = XgbLearning(solver="xgboost_v1", features=["x1", "x2"], target="x3", num_class=11, eta=1.0)
+    ids, _roots, data, local_rows = seed(tmp_path, hierarchy=False)
+    rows = [row for silo in ids for row in local_rows[silo]]
+    monkeypatch.setattr(flower_engine, "_cli", FakeFlower(data))
+    jobs.create_job(TrainingJobRequest(job_id="xgb", model_name="m", version="1.0.0", group_id="root",
+        cleaning_job_id="cleaned", learning=learning, engine="flower", min_contributions=6, max_rounds=4))
+    settings = learning.model_dump()
+    losses = []
+    for _ in range(4):
+        jobs.tick()
+        round_id = jobs.get_job("xgb").current_round_id
+        for _ in range(3):
+            flower_engine.tick()
+        entry = rounds.get_round(round_id)
+        assert entry.status == "completed", entry.error
+        if not losses:
+            losses.append(pooled_mlogloss(protocol.decode_model(entry.base_model_b64), rows, settings))
+        result = rounds.get_result(round_id)
+        assert result.learning["eta"] == 1.0  # 기록값은 사용자 값
+        losses.append(pooled_mlogloss(protocol.decode_model(result.model_b64), rows, settings))
+    assert all(after < before for before, after in zip(losses, losses[1:])), losses
+    assert protocol.xgb_params(settings, 6)["eta"] == pytest.approx(1 / 6)
 
 
 def test_fake_grid_collects_six_replies(tmp_path, monkeypatch):

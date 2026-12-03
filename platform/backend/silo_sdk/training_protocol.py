@@ -230,11 +230,17 @@ def check_xgb_result(result):
     return raw
 
 
-def xgb_params(settings):
-    """사일로 학습과 시작 모델이 같이 쓰는 부스팅 설정. base_score를 고정해야 나무를 이어 붙일 수 있다."""
+def xgb_params(settings, silos=1):
+    """사일로 학습과 시작 모델이 같이 쓰는 부스팅 설정. base_score를 고정해야 나무를 이어 붙일 수 있다.
+
+    silos = 그 라운드 참여 사일로 수. 사일로 새 나무를 모두 더하므로 학습률을 eta ÷ silos로 줄여
+    나무 합이 평균 한 걸음이 되게 한다(기록하는 learning.eta는 사용자 값 그대로).
+    """
+    if type(silos) is not int or silos < 1:
+        raise ValueError("참여 사일로 수는 1 이상이어야 합니다")
     return {"objective": XGB_OBJECTIVE, "base_score": NEUTRAL_BASE_SCORE[XGB_OBJECTIVE],
-            "num_class": settings["num_class"], "max_depth": settings["max_depth"], "eta": settings["eta"],
-            "seed": settings["seed"], "nthread": 1}
+            "num_class": settings["num_class"], "max_depth": settings["max_depth"],
+            "eta": settings["eta"] / silos, "seed": settings["seed"], "nthread": 1}
 
 
 def _whole(value, low, high):
