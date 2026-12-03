@@ -356,9 +356,9 @@ interface StorageTierProps {
 
 /**
  * 노드 아래 저장소 계층을 그린다 — `노드 → 저장소 1~3개 → 각 저장소의 샤드`.
- * 저장소는 사각형(MinIO 인스턴스), 그 아래 작은 칸이 그 저장소가 보유한 샤드다.
+ * 저장소는 사각형(사일로 HDFS의 저장 단위), 그 아래 작은 칸이 그 저장소가 보유한 샤드다.
  * 채워진 칸이 정제 완료분이라 어느 저장소까지 학습에 쓸 수 있는지 바로 읽힌다.
- * (DB 원통 대신 사각형인 이유: 사일로 저장소는 관계형 DB가 아니라 오브젝트 스토리지다)
+ * (DB 원통 대신 사각형인 이유: 사일로 저장소는 관계형 DB가 아니라 분산 파일 시스템이다)
  */
 function StorageTier({ topY, linkFromY, scale, units, nodeName }: StorageTierProps) {
   const s = TOPOLOGY.storage
@@ -383,7 +383,7 @@ function StorageTier({ topY, linkFromY, scale, units, nodeName }: StorageTierPro
         return (
           <g key={unit.index} className="storage-unit">
             <title>
-              {`${nodeName} 저장소 ${unit.index} · MinIO\n레코드 ${unit.records.toLocaleString()}건 · 샤드 ${unit.shardCount}개 (정제 ${unit.cleansedShards}개)`}
+              {`${nodeName} 저장소 ${unit.index} · HDFS\n레코드 ${unit.records.toLocaleString()}건 · 샤드 ${unit.shardCount}개 (정제 ${unit.cleansedShards}개)`}
             </title>
             {/* 노드 ↔ 저장소 연결선 — HFL 점선과 구분되도록 가는 실선.
                 노드명 글자에 가리지 않게 라벨 아래에서 시작한다. */}

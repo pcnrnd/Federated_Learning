@@ -1,10 +1,17 @@
+import type { StorageConfigApi } from '@/api/client'
 import type { SiloDataFields } from '@/store/useDataStore'
+
+/** 저장소 실제 구성 값 한 줄. 재지 못한 값은 '-' */
+export function formatStorageConfig(storage?: StorageConfigApi | null): string {
+  const show = (value?: number | null) => (value == null ? '-' : value.toLocaleString())
+  return `데이터노드 ${show(storage?.datanodes)} · 디스크 ${show(storage?.disks)} · 블록 ${show(storage?.blocks)}`
+}
 
 /** 사일로 하나에 두는 저장소 개수 범위 */
 export const STORAGE_UNIT_RANGE = { min: 1, max: 3 } as const
 
 /**
- * 사일로에 속한 저장소 하나(MinIO 인스턴스)와 그 저장소가 보유한 샤드 현황.
+ * 사일로에 속한 저장소 하나(사일로 HDFS의 저장 단위)와 그 저장소가 보유한 샤드 현황.
  */
 export interface StorageUnit {
   /** 사일로 내 순번 (1부터) */
