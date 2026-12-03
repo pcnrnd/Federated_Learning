@@ -6,6 +6,8 @@ import hashlib
 import json
 import math
 
+from .xgb_bagging import NEUTRAL_BASE_SCORE
+
 
 def encoded(value) -> bytes:
     return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False,
@@ -53,6 +55,8 @@ def space_checksum(model_name, version, learning, outputs):
 
 
 def validate_round(entry):
+    if is_xgb(entry):
+        return validate_xgb_round(entry)
     settings = entry["learning"]
     features = settings["features"]
     if (settings["solver"] != "ridge_gradient_v1" or not features or len(set(features)) != len(features)
@@ -96,7 +100,18 @@ def make_leaf(entry, silo_id, result):
 
 
 def validate_leaf(entry, leaf):
-    if not isinstance(leaf, dict) or set(leaf) != LEAF_FIELDS:
+    if is_xgb(entry):
+        return validate_xgb_leaf(entry, leaf)
+    _check_leaf(entry, leaf, LEAF_FIELDS)
+    values = vector(leaf["parameters"], len(entry["learning"]["features"]) + 1)
+    if leaf["checksum"] != parameter_checksum(values):
+        raise ValueError("원기여 파라미터 checksum 불일치")
+    return leaf
+
+
+def _check_leaf(entry, leaf, fields):
+    """ridge·XGBoost 공통: 칸 목록, 참여자, 라운드·공간, 정제 출력, 표본 수, 목적함수, 식별자."""
+    if not isinstance(leaf, dict) or set(leaf) != fields:
         raise ValueError("원기여 필드가 wire 계약과 다릅니다")
     silo_id = leaf["silo_id"]
     if silo_id not in participants(entry):
@@ -119,12 +134,8 @@ def validate_leaf(entry, leaf):
         if isinstance(leaf[key], bool) or not isinstance(leaf[key], (int, float)) or leaf[key] < 0:
             raise ValueError("유한한 목적함수가 필요합니다")
         vector([leaf[key]])
-    values = vector(leaf["parameters"], len(entry["learning"]["features"]) + 1)
-    if leaf["checksum"] != parameter_checksum(values):
-        raise ValueError("원기여 파라미터 checksum 불일치")
     if leaf["contribution_id"] != digest({k: v for k, v in leaf.items() if k != "contribution_id"}):
         raise ValueError("원기여 식별/checksum 불일치")
-    return leaf
 
 
 def weighted(leaves):
@@ -165,6 +176,7 @@ def validate_envelope(entry, envelope):
 XGB_SOLVER = "xgboost_v1"
 XGB_FORMAT = "xgb-bagging-v1"
 RIDGE_FORMAT = "ridge-v1"
+XGB_OBJECTIVE = "multi:softprob"
 # 사일로 원기여(Flower 회신): 가중치 대신 새 나무만 담은 모델 JSON(trees_b64)과 그 sha256·나무 수.
 # 결과 origins에는 trees_b64를 빼고 남긴다.
 XGB_LEAF_FIELDS = (LEAF_FIELDS - {"parameters", "checksum"}) | {"trees_b64", "trees_sha256", "num_trees"}
@@ -216,3 +228,80 @@ def check_xgb_result(result):
     if not isinstance(base, str) or len(base) != 64 or any(c not in "0123456789abcdef" for c in base):
         raise ValueError("시작 모델 sha256 형식 불일치")
     return raw
+
+
+def xgb_params(settings):
+    """사일로 학습과 시작 모델이 같이 쓰는 부스팅 설정. base_score를 고정해야 나무를 이어 붙일 수 있다."""
+    return {"objective": XGB_OBJECTIVE, "base_score": NEUTRAL_BASE_SCORE[XGB_OBJECTIVE],
+            "num_class": settings["num_class"], "max_depth": settings["max_depth"], "eta": settings["eta"],
+            "seed": settings["seed"], "nthread": 1}
+
+
+def _whole(value, low, high):
+    return type(value) is int and low <= value <= high
+
+
+def validate_xgb_round(entry):
+    settings = entry["learning"]
+    features = settings["features"]
+    if (not features or len(set(features)) != len(features) or settings["target"] in features
+            or any(not isinstance(f, str) or not f for f in features)):
+        raise ValueError("live 모델 공간 계약이 유효하지 않습니다")
+    eta = settings["eta"]
+    if (not _whole(settings["num_class"], 2, 100) or not _whole(settings["max_depth"], 1, 16)
+            or not _whole(settings["local_rounds"], 1, 50) or not _whole(settings["seed"], 0, 2**63)
+            or isinstance(eta, bool) or not isinstance(eta, (int, float)) or not 0 < eta <= 1):
+        raise ValueError("solver 설정 범위 불일치")
+    if entry.get("cluster_snapshot"):
+        raise ValueError("XGBoost 학습은 집계자 없는 그룹만 지원합니다")
+    if sha256_hex(decode_model(entry["base_model_b64"])) != entry["base_checksum"]:
+        raise ValueError("시작 모델 sha256 불일치")
+    expected_space = space_checksum(entry["model_name"], entry["version"], settings,
+        {node: entry["cleaning_snapshot"][node] for node in participants(entry)})
+    if expected_space != entry["space_checksum"]:
+        raise ValueError("모델 공간 checksum 불일치")
+
+
+def make_xgb_leaf(entry, silo_id, result):
+    """result: sample_count·rows_seen·rows_excluded·trees(새 나무만 담은 모델 JSON 바이트)·목적함수."""
+    reference = entry["cleaning_snapshot"][silo_id]
+    trees = result["trees"]
+    body = {"round_id": entry["round_id"], "silo_id": silo_id,
+        "base_checksum": entry["base_checksum"], "space_checksum": entry["space_checksum"],
+        "sample_count": result["sample_count"], "rows_seen": result["rows_seen"],
+        "rows_excluded": result["rows_excluded"], "trees_b64": encode_model(trees),
+        "trees_sha256": sha256_hex(trees), "num_trees": model_tree_count(trees),
+        "initial_objective": result["initial_objective"], "objective": result["objective"],
+        **{key: reference[key] for key in ("output_id", "output_hash", "source_hash", "recipe_hash",
+                                          "schema_fingerprint", "attempt_id", "generation")}}
+    body["contribution_id"] = digest(body)
+    validate_xgb_leaf(entry, body)
+    return body
+
+
+def validate_xgb_leaf(entry, leaf):
+    _check_leaf(entry, leaf, XGB_LEAF_FIELDS)
+    trees = decode_model(leaf["trees_b64"])
+    settings = entry["learning"]
+    if sha256_hex(trees) != leaf["trees_sha256"]:
+        raise ValueError("새 나무 sha256 불일치")
+    if not (model_tree_count(trees) == leaf["num_trees"] == settings["local_rounds"] * settings["num_class"]):
+        raise ValueError("새 나무 수가 local_rounds × num_class와 다릅니다")
+    return leaf
+
+
+def prepend_base(base_raw, trees_raw):
+    """새 나무만 담은 사일로 모델 앞에 시작 모델 나무를 붙여 '시작 모델에서 출발한 전체 모델'로 되돌린다.
+
+    붙인 뒤 xgb_bagging.append_silo_trees가 objective·base_score·클래스·특성 수와 앞 나무를 다시 검사한다.
+    """
+    base = json.loads(base_raw)["learner"]["gradient_booster"]["model"]
+    doc = json.loads(trees_raw)
+    model = doc["learner"]["gradient_booster"]["model"]
+    trees = base["trees"] + model["trees"]
+    model["trees"] = [{**tree, "id": index} for index, tree in enumerate(trees)]
+    model["tree_info"] = base["tree_info"] + model["tree_info"]
+    model["iteration_indptr"] = base["iteration_indptr"] + [
+        point + len(base["trees"]) for point in model["iteration_indptr"][1:]]
+    model["gbtree_model_param"]["num_trees"] = str(len(trees))
+    return json.dumps(doc, separators=(",", ":")).encode("utf-8")

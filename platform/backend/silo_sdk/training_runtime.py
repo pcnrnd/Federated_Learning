@@ -1,4 +1,7 @@
-"""보존 정제 출력→live ridge→HTTP child hop→중앙 대표 제출 (stdlib)."""
+"""보존 정제 출력→live ridge→HTTP child hop→중앙 대표 제출 (stdlib).
+
+XGBoost(xgboost_v1)는 Flower ClientApp에서만 train_own_leaf로 학습한다(xgboost는 그때만 불러온다).
+"""
 from __future__ import annotations
 
 import hmac
@@ -17,6 +20,7 @@ from pathlib import Path
 from . import training_protocol as protocol
 from .cleaning_output import load_output
 from .client import SiloClient, SiloClientError
+from .iterative_ridge import _inputs as ridge_inputs
 from .iterative_ridge import train_iterative_ridge
 
 
@@ -77,10 +81,45 @@ def train_own_leaf(entry, silo_id, data_dir):
     if manifest["silo_id"] != silo_id or manifest["job_id"] != entry["cleaning_job_id"]:
         raise ValueError("정제 출력의 실제 사일로/작업 불일치")
     settings = entry["learning"]
+    if protocol.is_xgb(entry):
+        return protocol.make_xgb_leaf(entry, silo_id, train_xgb_trees(rows, settings, entry["base_model_b64"]))
     result = train_iterative_ridge(rows, settings["features"], settings["target"],
         initial_parameters=entry["base_parameters"], l2=settings["l2"],
         step_size=settings["step_size"], steps=settings["steps"])
     return protocol.make_leaf(entry, silo_id, result)
+
+
+def _xgb_inputs(rows, settings):
+    """ridge와 같은 유효 행 규칙(숫자 특징·정답) + 정답은 0 ~ num_class-1 정수만."""
+    xs, ys, seen = ridge_inputs(rows, settings["features"], settings["target"])
+    kept = [(x, int(y)) for x, y in zip(xs, ys) if y == int(y) and 0 <= y < settings["num_class"]]
+    return [x for x, _ in kept], [y for _, y in kept], seen
+
+
+def train_xgb_trees(rows, settings, base_model_b64):
+    """시작 모델에서 local_rounds번 부스팅하고 새 나무만 담은 모델 JSON을 돌려준다(xgboost_v1)."""
+    import numpy as np
+    import xgboost as xgb
+
+    xs, ys, seen = _xgb_inputs(rows, settings)
+    if not xs:
+        raise ValueError("학습할 유효 행이 없습니다")
+    data = xgb.DMatrix(np.asarray(xs, dtype=np.float64), label=np.asarray(ys, dtype=np.float64))
+    base = xgb.Booster()
+    base.load_model(bytearray(protocol.decode_model(base_model_b64)))
+    start = base.num_boosted_rounds()
+    labels = np.asarray(ys)
+
+    def mlogloss(booster):
+        prob = booster.predict(data).reshape(len(ys), settings["num_class"])
+        return float(-np.mean(np.log(np.clip(prob[np.arange(len(ys)), labels], 1e-15, 1.0))))
+
+    initial = mlogloss(base)
+    booster = xgb.train(protocol.xgb_params(settings), data, num_boost_round=settings["local_rounds"],
+                        xgb_model=base)
+    return {"sample_count": len(xs), "rows_seen": seen, "rows_excluded": seen - len(xs),
+            "trees": bytes(booster[start:].save_raw("json")), "initial_objective": initial,
+            "objective": mlogloss(booster)}
 
 
 class LiveWorker:

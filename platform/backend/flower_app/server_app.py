@@ -73,10 +73,14 @@ def summarize(entry: dict, replies: Iterable[tuple[str | None, dict | None, str 
             reason = f"SuperNode 연결 {connected}/{len(participants)}; {reason}"
         return {**base, "status": "failed", "error": reason, "errors": errors}
     ordered = [leaves[silo] for silo in sorted(leaves)]
+    summary = {**base, "status": "completed", "leaves": ordered,
+               "samples": {leaf["silo_id"]: leaf["sample_count"] for leaf in ordered},
+               "losses": {leaf["silo_id"]: leaf["objective"] for leaf in ordered}}
+    if protocol.is_xgb(entry):
+        # 새 나무 이어 붙이기는 백엔드가 원기여로 한다(training_round_service.complete_external_round)
+        return {**summary, "total_samples": sum(summary["samples"].values())}
     total, aggregate = protocol.weighted(ordered)
-    return {**base, "status": "completed", "leaves": ordered, "total_samples": total,
-            "aggregate": aggregate, "samples": {leaf["silo_id"]: leaf["sample_count"] for leaf in ordered},
-            "losses": {leaf["silo_id"]: leaf["objective"] for leaf in ordered}}
+    return {**summary, "total_samples": total, "aggregate": aggregate}
 
 
 def wait_nodes(grid: Grid, expected: int, wait_seconds: float) -> list[int]:

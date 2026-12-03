@@ -297,6 +297,12 @@ class TrainingJobRequest(BaseModel):
         default="native", description="flower면 라운드마다 백엔드가 Flower 실행 1회를 제출(live learning 필요)"
     )
 
+    @model_validator(mode="after")
+    def _xgb_flower_only(self):
+        if isinstance(self.learning, XgbLearning) and self.engine != "flower":
+            raise ValueError("XGBoost 학습은 Flower 엔진으로만 실행합니다")
+        return self
+
 
 class RoundOpeningIntent(BaseModel):
     """라운드 저장과 YAML 잡 연결 사이를 복구하는 고정 생성 요청."""

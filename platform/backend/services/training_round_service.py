@@ -132,26 +132,10 @@ def _create_round(request, *, opening_id, job_id, occurrence, request_hash, engi
             settings = request.learning.model_dump()
             space = protocol.space_checksum(request.model_name, request.version, settings,
                                             {node: outputs[node] for node in required})
-            base = settings["initial_parameters"]
-            if request.parent_round_id:
-                parent = get_round(request.parent_round_id)
-                if (parent.status != "completed" or not parent.result or parent.space_checksum != space
-                        or parent.model_name != request.model_name or parent.version != request.version):
-                    raise ValueError("직전 전역 결과와 현재 모델 공간/버전이 일치하지 않습니다")
-                base = get_result(parent.round_id).parameters
-            endpoints = request.worker_endpoints or {node: f"http://{node}:8081" for node in required}
-            if set(endpoints) != required:
-                raise ValueError("worker 주소는 전체 root/leaf 스냅샷과 일치해야 합니다")
-            for endpoint in endpoints.values():
-                parsed = urlparse(endpoint)
-                if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username
-                        or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/")
-                        or parsed.port == 2375):
-                    raise ValueError("worker HTTP 주소가 유효하지 않습니다(Docker API 주소 사용 불가)")
-            base = protocol.vector(base, len(settings["features"]) + 1)
+            parent = _parent_result(request, space) if request.parent_round_id else None
+            setup = _xgb_live if settings["solver"] == protocol.XGB_SOLVER else _ridge_live
             live = {"learning": request.learning, "parent_round_id": request.parent_round_id,
-                    "base_parameters": base, "base_checksum": protocol.parameter_checksum(base),
-                    "space_checksum": space, "transport_snapshot": dict(endpoints)}
+                    "space_checksum": space, **setup(request, settings, required, clusters, engine, parent)}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     elif request.parent_round_id:
@@ -187,6 +171,54 @@ def _create_round(request, *, opening_id, job_id, occurrence, request_hash, engi
     logger.info("학습 라운드 생성: %s (%s@%s, group=%s)",
                 entry.round_id, request.model_name, request.version, request.group_id)
     return entry
+
+
+def _parent_result(request, space) -> AggregateResult:
+    """parent_round_id 인계: 같은 모델 공간·버전으로 완료된 직전 라운드 결과만 시작점이 된다."""
+    parent = get_round(request.parent_round_id)
+    if (parent.status != "completed" or not parent.result or parent.space_checksum != space
+            or parent.model_name != request.model_name or parent.version != request.version):
+        raise ValueError("직전 전역 결과와 현재 모델 공간/버전이 일치하지 않습니다")
+    return get_result(parent.round_id)
+
+
+def _ridge_live(request, settings, required, clusters, engine, parent) -> dict:
+    base = parent.parameters if parent else settings["initial_parameters"]
+    endpoints = request.worker_endpoints or {node: f"http://{node}:8081" for node in required}
+    if set(endpoints) != required:
+        raise ValueError("worker 주소는 전체 root/leaf 스냅샷과 일치해야 합니다")
+    for endpoint in endpoints.values():
+        parsed = urlparse(endpoint)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username
+                or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/")
+                or parsed.port == 2375):
+            raise ValueError("worker HTTP 주소가 유효하지 않습니다(Docker API 주소 사용 불가)")
+    base = protocol.vector(base, len(settings["features"]) + 1)
+    return {"base_parameters": base, "base_checksum": protocol.parameter_checksum(base),
+            "transport_snapshot": dict(endpoints)}
+
+
+def _xgb_live(request, settings, required, clusters, engine, parent) -> dict:
+    """xgboost_v1: Flower 엔진·평면 그룹만. 시작 모델 = 직전 결과 모델 또는 나무 0개 모델."""
+    if engine != "flower":
+        raise ValueError("XGBoost 학습은 Flower 엔진으로만 실행합니다")
+    if clusters:
+        raise ValueError("XGBoost 학습은 집계자 없는 그룹만 지원합니다")
+    if parent is not None:
+        if parent.format != protocol.XGB_FORMAT:
+            raise ValueError("직전 결과가 XGBoost 모델이 아닙니다")
+        raw = protocol.decode_model(parent.model_b64)
+    else:
+        raw = _xgb_start_model(settings)
+    return {"base_model_b64": protocol.encode_model(raw), "base_checksum": protocol.sha256_hex(raw)}
+
+
+def _xgb_start_model(settings) -> bytes:
+    try:
+        from silo_sdk import xgb_bagging
+        return xgb_bagging.start_model(protocol.xgb_params(settings), len(settings["features"]))
+    except ImportError as exc:
+        raise ValueError("XGBoost 실행 환경이 준비되지 않았습니다") from exc
 
 
 def _verify_membership(round_entry: TrainingRound, silo_id: str) -> None:
@@ -256,8 +288,9 @@ def _checksum_params(parameters: list[float]) -> str:
 
 
 def _record_response(round_id, record):
+    # XGBoost 기여는 가중치 대신 새 나무 수를 parameter_dim으로 남긴다
     return ParameterContributionRecord(round_id=round_id,
-        parameter_dim=len(record["parameters"]), **{k: v for k, v in record.items()
+        parameter_dim=record.get("parameter_dim", len(record["parameters"])), **{k: v for k, v in record.items()
             if k in ParameterContributionRecord.model_fields and k not in ("round_id", "parameter_dim")})
 
 
@@ -361,6 +394,8 @@ def aggregate_round(round_id: str) -> AggregateResult:
             raise HTTPException(status_code=409, detail="이미 집계 완료된 라운드입니다")
         if entry.learning is not None and entry.status == "failed":
             raise HTTPException(status_code=409, detail="실패한 live 라운드를 집계 완료로 바꿀 수 없습니다")
+        if protocol.is_xgb(entry.model_dump()):
+            raise HTTPException(status_code=409, detail="XGBoost 라운드는 Flower 실행 결과로만 완료됩니다")
         contributions = load_round_contributions(round_id)
         if len(contributions) < entry.min_contributions:
             raise HTTPException(
@@ -432,9 +467,14 @@ def get_result(round_id: str) -> AggregateResult:
     if entry.status != "completed" or entry.result is None:
         raise HTTPException(status_code=409, detail="영속 준비된 학습 결과가 없습니다")
     result = AggregateResult(**entry.result)
-    if (result.parameter_dim != len(result.parameters)
-            or protocol.parameter_checksum(result.parameters) != result.checksum):
-        raise HTTPException(status_code=409, detail="영속 결과 무결성 검사 실패")
+    try:
+        if result.format == protocol.XGB_FORMAT:
+            protocol.check_xgb_result(result.model_dump())
+        elif (result.parameter_dim != len(result.parameters)
+                or protocol.parameter_checksum(result.parameters) != result.checksum):
+            raise ValueError("가중치 결과 불일치")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="영속 결과 무결성 검사 실패") from exc
     return result
 
 
@@ -494,8 +534,54 @@ def complete_external_round(round_id: str, leaves: list[dict]) -> AggregateResul
         by_silo = {leaf.get("silo_id"): leaf for leaf in leaves}
         if len(by_silo) != len(leaves) or set(by_silo) != protocol.participants(data):
             raise ValueError("원기여가 참여 스냅샷과 정확히 일치하지 않습니다")
+        if protocol.is_xgb(data):
+            return _complete_xgb(entry, data, by_silo)
         for root in entry.member_snapshot or []:
             group = [root, *(entry.cluster_snapshot or {}).get(root, [])]
             envelope = protocol.combine_live(data, root, [by_silo[silo] for silo in group])
             submit_contribution(ParameterContribution(**envelope))
         return aggregate_round(round_id)
+
+
+def _complete_xgb(entry: TrainingRound, data: dict, by_silo: dict[str, dict]) -> AggregateResult:
+    """xgb-bagging-v1: 시작 모델 뒤에 사일로 새 나무를 silo_id 순서로 이어 붙여(X3) 기여·결과를 기록한다."""
+    from silo_sdk import xgb_bagging
+
+    if entry.status != "open":
+        raise HTTPException(status_code=409, detail=f"라운드 상태가 '{entry.status}'이므로 결과를 받을 수 없습니다")
+    protocol.validate_xgb_round(data)
+    leaves = [protocol.validate_xgb_leaf(data, by_silo[silo]) for silo in sorted(by_silo)]
+    base = protocol.decode_model(entry.base_model_b64)
+    merged = xgb_bagging.append_silo_trees(base, [
+        (leaf["silo_id"], protocol.prepend_base(base, protocol.decode_model(leaf["trees_b64"])))
+        for leaf in leaves])
+    trees = xgb_bagging.tree_count(merged)
+    if trees != xgb_bagging.tree_count(base) + sum(leaf["num_trees"] for leaf in leaves):
+        raise ValueError("이어 붙인 나무 수가 시작 모델과 새 나무의 합과 다릅니다")
+    origins = [{key: value for key, value in leaf.items() if key != "trees_b64"} for leaf in leaves]
+    bucket = {}
+    for origin in origins:
+        silo = origin["silo_id"]
+        bucket[silo] = {"silo_id": silo, "sample_count": origin["sample_count"], "parameters": [],
+            "parameter_dim": origin["num_trees"], "submitted_at": _now_iso(), "checksum": origin["trees_sha256"],
+            "aggregated_from": [], "rows_before_cleaning": entry.cleaning_snapshot[silo]["rows_in"],
+            "rows_after_cleaning": origin["rows_seen"], "base_checksum": entry.base_checksum,
+            "space_checksum": entry.space_checksum, "envelope_checksum": origin["contribution_id"],
+            "origins": [origin]}
+        upsert_contribution(entry.round_id, silo, bucket[silo])
+    entry = _reconcile_statistics(entry, bucket)
+    completed_at, sha = _now_iso(), protocol.sha256_hex(merged)
+    total = sum(origin["sample_count"] for origin in origins)
+    result = AggregateResult(round_id=entry.round_id, parameter_dim=trees, parameters=[], total_samples=total,
+        contributor_count=len(origins), aggregated_at=completed_at,
+        result_id=protocol.digest({"round_id": entry.round_id, "checksum": sha, "samples": total,
+                                   "origins": sorted(origin["contribution_id"] for origin in origins)}),
+        checksum=sha, format=protocol.XGB_FORMAT, model_name=entry.model_name, version=entry.version,
+        features=entry.learning.features, target=entry.learning.target, learning=entry.learning.model_dump(),
+        base_checksum=entry.base_checksum, space_checksum=entry.space_checksum, origins=origins,
+        model_b64=protocol.encode_model(merged), model_sha256=sha)
+    protocol.check_xgb_result(result.model_dump())
+    _save_round(entry.model_copy(update={"status": "completed", "aggregated_parameter_dim": trees,
+        "aggregated_at": completed_at, "total_samples": total, "result": result.model_dump()}))
+    logger.info("XGBoost 라운드 완료: %s 나무=%d 기여=%d", entry.round_id, trees, len(origins))
+    return result

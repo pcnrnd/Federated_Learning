@@ -8,6 +8,7 @@
 - 백엔드와 SuperLink(ServerApp)는 교환 폴더를 같은 경로로 마운트한다. 라운드마다
   `<교환 폴더>/<round_id>/`에 request.json·app/(FAB 원본)을 쓰고 ServerApp이 result.json을 쓴다.
 - 결과는 training_round_service.complete_external_round로 자체 엔진과 같은 기여·집계·모델 기록이 된다.
+  XGBoost(xgboost_v1)는 같은 함수가 사일로 새 나무를 시작 모델 뒤에 이어 붙여 xgb-bagging-v1 결과를 만든다.
 """
 from __future__ import annotations
 
@@ -43,7 +44,7 @@ AGGREGATE_RTOL = 1e-9
 AGGREGATE_ATOL = 1e-12
 REQUEST_FIELDS = ("round_id", "model_name", "version", "member_snapshot", "cluster_snapshot",
                   "cleaning_job_id", "cleaning_snapshot", "learning", "base_parameters",
-                  "base_checksum", "space_checksum")
+                  "base_checksum", "space_checksum", "base_model_b64")
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -180,7 +181,9 @@ def _finish(entry: TrainingRound, status: str, details: str) -> None:
     result = _read_result(entry.round_id)
     if status == "finished:completed" and result and result.get("status") == "completed":
         try:
-            if not _aggregate_matches(result["leaves"], result["aggregate"]):
+            # XGBoost는 백엔드가 원기여 새 나무로 모델을 직접 이어 붙이므로 서버 집계 대조가 없다
+            if not protocol.is_xgb(build_request(entry)) and not _aggregate_matches(
+                    result["leaves"], result["aggregate"]):
                 raise ValueError("Flower 집계 가중치가 원기여 표본 가중 평균과 허용오차 밖에서 다릅니다")
             training_round_service.complete_external_round(entry.round_id, result["leaves"])
             logger.info("Flower 라운드 %s 완료 (run %s)", entry.round_id, entry.flower_run_id)
