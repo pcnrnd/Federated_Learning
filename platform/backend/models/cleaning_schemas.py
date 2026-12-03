@@ -283,6 +283,8 @@ class CleaningJob(CleaningExecutionOptions):
     generation: int = 0
     blocked_reason: str | None = None
     events: list[dict[str, str]] = Field(default_factory=list)
+    flower_run_id: int | None = None  # Flower 정제 전달 실행(진행 중일 때만)
+    flower_submitted_at: str | None = None
 
 
 class ShardReport(BaseModel):

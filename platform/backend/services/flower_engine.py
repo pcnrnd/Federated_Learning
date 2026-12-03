@@ -144,12 +144,16 @@ def build_request(entry: TrainingRound) -> dict:
 
 
 def submit(entry: TrainingRound) -> int:
-    round_dir = _exchange_dir() / entry.round_id
+    return submit_dir(_exchange_dir() / entry.round_id, build_request(entry))
+
+
+def submit_dir(round_dir: Path, payload: dict) -> int:
+    """교환 폴더에 request.json·FAB 원본을 쓰고 `flwr run` 1회 제출 (학습 라운드·정제 전달 공용)."""
     round_dir.mkdir(parents=True, exist_ok=True)
     (round_dir / "result.json").unlink(missing_ok=True)  # 이전 시도의 결과를 이번 결과로 오인하지 않음
     request = round_dir / "request.json"
     temporary = request.with_suffix(".pending")
-    temporary.write_bytes(protocol.encoded(build_request(entry)))
+    temporary.write_bytes(protocol.encoded(payload))
     os.replace(temporary, request)
     _stage_app(round_dir / "app")
     payload = _cli("run", str(round_dir / "app"), CONNECTION,
@@ -258,7 +262,19 @@ def _submit_next(waiting: list[TrainingRound]) -> str | None:
 
 
 def tick() -> list[str]:
-    """스케줄러 tick: 진행 중 실행 점검 → 비어 있으면 다음 라운드 1개 제출. 처리한 라운드 ID 반환."""
+    """스케줄러 tick: 정제 전달(기본 flower) → 학습 라운드 순. 처리한 정제 작업·라운드 ID 반환."""
+    from services import flower_cleaning  # 순환 import 회피 (flower_cleaning이 이 모듈의 제출 함수를 쓴다)
+
+    try:
+        cleaned = flower_cleaning.tick()
+    except (FlowerCliError, ValueError) as exc:
+        logger.warning("Flower 정제 전달 실패(다음 tick 재시도): %s", exc)
+        cleaned = []
+    return cleaned + _tick_rounds()
+
+
+def _tick_rounds() -> list[str]:
+    """진행 중 학습 실행 점검 → 비어 있으면 다음 라운드 1개 제출."""
     rounds = [r for r in training_round_service.list_rounds(status="open") if r.engine == "flower"]
     if not rounds:
         return []
