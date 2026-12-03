@@ -48,6 +48,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
   const [dependsOn, setDependsOn] = useState<string[]>([])
   const [trainingDraft, setTrainingDraft] = useState(initialTrainingDraftRecord)
   const [formError, setFormError] = useState<string | null>(null)
+  const [cleaningOpen] = useState(() => useDataStore.getState().cleaningPrefill)
 
   const demoEditable = mode === 'demo'
   const liveEditable = mode === 'live' && !livePending && !trainingPending
@@ -175,8 +176,8 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
         </div>
       </div>
 
-      <details id="pipe-cleaning-advanced" className="parity-advanced-section">
-        <summary>고급 · 실서버 정제 예약 (LiveCleaningScheduler)</summary>
+      <details id="pipe-cleaning-advanced" className="parity-advanced-section" open={cleaningOpen}>
+        <summary>고급 · 실서버 정제 예약</summary>
         <div className="model-form-grid">
           <CleaningFields
             idPrefix="pipe-cleaning"

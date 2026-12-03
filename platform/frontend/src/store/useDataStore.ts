@@ -83,6 +83,10 @@ export interface DataStore {
   liveCleaningJobs: CleaningJobSummary[]
   liveDraft: Record<string, string>
   patchLiveDraft: (patch: Record<string, string>) => void
+  /** 정제 규칙 화면에서 넘어온 예약 요청 — 파이프라인 등록 폼과 정제 예약 칸을 한 번 열어 둔다 */
+  cleaningPrefill: boolean
+  prefillCleaning: (recipeName: string, recipeVersion: string) => void
+  clearCleaningPrefill: () => void
   livePending: boolean
   liveError: string | null
   deliveredEvents: string[]
@@ -135,6 +139,10 @@ export const useDataStore = create<DataStore>((set, get) => ({
   liveCleaningJobs: [],
   liveDraft: initialLiveDraft(),
   patchLiveDraft: (patch) => set((s) => ({ liveDraft: { ...s.liveDraft, ...patch } })),
+  cleaningPrefill: false,
+  prefillCleaning: (recipeName, recipeVersion) => set((s) => ({ cleaningPrefill: true,
+    liveDraft: { ...s.liveDraft, recipe_name: recipeName, recipe_version: recipeVersion } })),
+  clearCleaningPrefill: () => set({ cleaningPrefill: false }),
   livePending: false, liveError: null, deliveredEvents: [], mutationEpoch: 0,
   refreshLiveCleaning: async () => {
     const current = dataSourceGuard(false)

@@ -18,10 +18,24 @@ import {
   type RecipeRecord,
   type StepCatalogEntry,
 } from '@/lib/recipes'
+import { useDataStore } from '@/store/useDataStore'
+import { useSimulationStore } from '@/store/useSimulationStore'
 import { RecipeEditor } from './RecipeEditor'
 import { RecipeList } from './RecipeList'
 
 const IMPORT_MESSAGE = '규칙 파일을 확인한 뒤 다시 가져오세요. 이름, 버전, 단계가 있어야 합니다.'
+
+/** 보고 있는 저장 규칙으로 정제 예약: 데이터 파이프라인 화면으로 옮겨 규칙 이름·버전을 미리 채운다. 대상 그룹은 사용자가 고른다. */
+export function ScheduleCleaningButton({ name, version }: { name: string; version: string }) {
+  return (
+    <button type="button" className="btn btn-primary" onClick={() => {
+      useDataStore.getState().prefillCleaning(name, version)
+      useSimulationStore.getState().setActiveTab('data')
+    }}>
+      이 규칙으로 정제 예약
+    </button>
+  )
+}
 
 /** 정제 규칙 화면. 목록과 편집을 나란히 두고 서버 목록·버전·단건을 읽는다. */
 export function RecipesScreen() {
@@ -154,6 +168,11 @@ export function RecipesScreen() {
 
   return (
     <div className="tab-pane">
+      {active && !draft ? (
+        <div className="job-toolbar-actions">
+          <ScheduleCleaningButton name={active.name} version={active.version} />
+        </div>
+      ) : null}
       <div className="dashboard-split-grid">
         <RecipeList
           summaries={summarizeRecipes(records)}
