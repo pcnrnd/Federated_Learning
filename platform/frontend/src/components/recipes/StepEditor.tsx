@@ -15,6 +15,7 @@ import {
   type StepCatalogEntry,
   type StepParamSpec,
 } from '@/lib/recipes'
+import { MappingTable } from './MappingTable'
 
 interface StepEditorProps {
   steps: readonly RecipeStep[]
@@ -39,37 +40,15 @@ export function StepEditor({
   onMapping,
 }: StepEditorProps) {
   const [selected, setSelected] = useState(0)
-  const [mappingText, setMappingText] = useState(() => (mapping ? JSON.stringify(mapping, null, 2) : ''))
-  const [mappingFormatError, setMappingFormatError] = useState<string | null>(null)
   const index = steps.length === 0 ? 0 : Math.min(selected, steps.length - 1)
   const current = steps[index]
   const currentSpec = catalog.find((entry) => entry.type === current?.type)
   const showMapping = draftNeedsMapping(steps, catalog)
-  const mappingHint = hints.find((hint) => hint.field === 'mapping')?.message ?? mappingFormatError
+  const mappingHint = hints.find((hint) => hint.field === 'mapping')?.message ?? null
 
   const changeParam = (spec: StepParamSpec, raw: string) => {
     if (!current) return
     onSteps(replaceStepParams(steps, index, applyParamInput(current.params, spec, raw)))
-  }
-
-  const changeMapping = (text: string) => {
-    setMappingText(text)
-    if (text.trim() === '') {
-      setMappingFormatError(null)
-      onMapping(null)
-      return
-    }
-    try {
-      const parsed = JSON.parse(text) as unknown
-      if (!isPlainObject(parsed)) {
-        setMappingFormatError('매핑표 형식을 확인해 주세요.')
-        return
-      }
-      setMappingFormatError(null)
-      onMapping(parsed)
-    } catch {
-      setMappingFormatError('매핑표 형식을 확인해 주세요.')
-    }
   }
 
   return (
@@ -164,27 +143,7 @@ export function StepEditor({
           })}
         </div>
       ) : null}
-      {showMapping ? (
-        <label className="control-group" htmlFor="recipe-mapping">
-          매핑표
-          <textarea
-            id="recipe-mapping"
-            className="model-input"
-            rows={6}
-            value={mappingText}
-            readOnly={!editable}
-            disabled={!editable}
-            aria-invalid={mappingHint ? true : undefined}
-            onChange={(event) => changeMapping(event.target.value)}
-          />
-          {mappingHint ? <span className="text-red" role="alert">{mappingHint}</span> : null}
-        </label>
-      ) : null}
+      {showMapping ? <MappingTable mapping={mapping} editable={editable} hint={mappingHint} onMapping={onMapping} /> : null}
     </div>
   )
-}
-
-/** 매핑표로 쓸 수 있는 일반 객체인지 확인한다. */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

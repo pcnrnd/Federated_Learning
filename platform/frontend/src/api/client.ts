@@ -467,6 +467,35 @@ export function listCleaningSteps(): Promise<StepCatalogApi[]> {
   return apiGet<StepCatalogApi[]>('/api/cleaning-recipes/steps')
 }
 
+export interface DryRunSiloApi {
+  silo_id: string
+  status: 'completed' | 'failed' | 'no_reply'
+  rows_in: number | null
+  rows_out: number | null
+  step_counters: Record<string, number>
+  error: string | null
+}
+
+export interface DryRunApi {
+  dry_run_id: string
+  status: 'running' | 'completed' | 'failed'
+  silos: DryRunSiloApi[]
+}
+
+function dryRunPath(name: string, version: string): string {
+  return `/api/cleaning-recipes/${encodeURIComponent(name)}/${encodeURIComponent(version)}/dry-runs`
+}
+
+/** 규칙을 그룹 사일로에서 저장 없이 시험 실행한다. 사일로는 단계별 건수만 돌려준다. */
+export function startCleaningDryRun(name: string, version: string, groupId: string, datasetLabel: string): Promise<DryRunApi> {
+  return apiPost<DryRunApi>(dryRunPath(name, version), { group_id: groupId, dataset_label: datasetLabel })
+}
+
+/** 시험 실행 결과. 1~9건은 -1로 가려서 온다. */
+export function getCleaningDryRun(name: string, version: string, dryRunId: string): Promise<DryRunApi> {
+  return apiGet<DryRunApi>(`${dryRunPath(name, version)}/${encodeURIComponent(dryRunId)}`)
+}
+
 // --- 시각화 5종 (/api/visualizations · 기준 분포 목록) -------------------------
 // 응답 형식 정본: review-system queues/federated-viz-5-screens-plan-20261006.md §응답 형식
 

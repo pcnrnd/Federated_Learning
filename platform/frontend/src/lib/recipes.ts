@@ -90,6 +90,8 @@ export interface StepCatalogEntry {
   groupLabel: string
   needsMapping: boolean
   params: StepParamSpec[]
+  /** 보고 건수 이름. 시험 실행 결과 표의 행 이름으로만 쓴다. */
+  counters: { key: string; label: string }[]
 }
 
 export interface RecipeFieldHint {
@@ -283,6 +285,7 @@ export function toStepCatalog(api: StepCatalogApi): StepCatalogEntry {
       default: param.default ?? null,
       allowed: param.allowed?.map((choice) => ({ value: choice.value, label: choice.label })) ?? null,
     })),
+    counters: api.counters.map((counter) => ({ key: counter.key, label: counter.label })),
   }
 }
 
@@ -499,6 +502,202 @@ export function triggerRecipeDownload(draft: RecipeDraft): void {
   link.download = recipeFileName(draft.name, draft.version)
   link.click()
   URL.revokeObjectURL(url)
+}
+
+// ---------- 매핑표 표 편집 ----------
+
+export const MAPPING_COLUMN_TYPES = [
+  { value: 'str', label: '문자' },
+  { value: 'int', label: '정수' },
+  { value: 'float', label: '실수' },
+  { value: 'bool', label: '참·거짓' },
+] as const
+
+export const MAPPING_SOURCE_FORMATS = [
+  { value: 'table', label: '표' },
+  { value: 'records', label: '기록' },
+] as const
+
+export const MAPPING_NUMBER_HINT = '최솟값·최댓값은 숫자로 적어 주세요.'
+export const MAPPING_TABLE_HINT = '단위표·코드표 형식을 확인해 주세요.'
+
+export interface MappingColumnRow {
+  name: string
+  type: string
+  min: string
+  max: string
+  rest: Record<string, unknown>
+}
+
+export interface MappingPairRow {
+  from: string
+  to: string
+}
+
+export interface MappingSourceRow {
+  name: string
+  format: string
+  pairs: MappingPairRow[]
+  /** 표에 칸이 없는 원천 설정(단위·코드 지정, 기록 형식 칸). 고치지 않고 그대로 둔다. */
+  rest: Record<string, unknown>
+}
+
+export interface MappingRows {
+  key: string
+  columns: MappingColumnRow[]
+  sources: MappingSourceRow[]
+  units: string
+  codes: string
+  rest: Record<string, unknown>
+}
+
+/** 매핑표를 표 편집용 행으로 푼다. 표에 칸이 없는 값은 rest에 남겨 저장 때 되돌린다. */
+export function mappingRows(mapping: Record<string, unknown> | null): MappingRows {
+  const { key, common_schema: schema, sources, units, codes, ...rest } = mapping ?? {}
+  const columns = entriesOf(schema).map(([name, spec]) => {
+    const { type, min, max, ...other } = isRecord(spec) ? spec : {}
+    return { name, type: typeof type === 'string' ? type : 'str', min: boundText(min), max: boundText(max), rest: other }
+  })
+  const sourceRows = entriesOf(sources).map(([name, spec]) => {
+    const { format, columns: pairs, ...other } = isRecord(spec) ? spec : {}
+    return {
+      name,
+      format: format === 'records' ? 'records' : 'table',
+      pairs: entriesOf(pairs).map(([from, to]) => ({ from, to: String(to) })),
+      rest: other,
+    }
+  })
+  return {
+    key: typeof key === 'string' ? key : '',
+    columns,
+    sources: sourceRows,
+    units: objectText(units),
+    codes: objectText(codes),
+    rest,
+  }
+}
+
+/** 표 행을 매핑표로 되돌린다. 이름이 빈 행은 건너뛰고, 모두 비면 null이다. */
+export function rowsToMapping(rows: MappingRows): { mapping: Record<string, unknown> | null; error: string | null } {
+  const schema: Record<string, unknown> = {}
+  for (const column of rows.columns) {
+    const name = column.name.trim()
+    if (!name) continue
+    const min = boundValue(column.min)
+    const max = boundValue(column.max)
+    if (Number.isNaN(min) || Number.isNaN(max)) return { mapping: null, error: MAPPING_NUMBER_HINT }
+    schema[name] = { ...column.rest, type: column.type, ...(min === null ? {} : { min }), ...(max === null ? {} : { max }) }
+  }
+  const sources: Record<string, unknown> = {}
+  for (const source of rows.sources) {
+    const name = source.name.trim()
+    if (!name) continue
+    const pairs = source.pairs.filter((pair) => pair.from.trim() && pair.to.trim())
+    sources[name] = {
+      ...source.rest,
+      format: source.format,
+      columns: Object.fromEntries(pairs.map((pair) => [pair.from.trim(), pair.to.trim()])),
+    }
+  }
+  const units = objectValue(rows.units)
+  const codes = objectValue(rows.codes)
+  if (units === null || codes === null) return { mapping: null, error: MAPPING_TABLE_HINT }
+  const mapping: Record<string, unknown> = {
+    ...rows.rest,
+    ...(rows.key ? { key: rows.key } : {}),
+    ...(Object.keys(schema).length ? { common_schema: schema } : {}),
+    ...(Object.keys(sources).length ? { sources } : {}),
+    ...(Object.keys(units).length ? { units } : {}),
+    ...(Object.keys(codes).length ? { codes } : {}),
+  }
+  return { mapping: Object.keys(mapping).length ? mapping : null, error: null }
+}
+
+/** 목록의 한 항목을 바꾼 새 목록. */
+export function replaceAt<T>(items: readonly T[], index: number, item: T): T[] {
+  return items.map((current, itemIndex) => (itemIndex === index ? item : current))
+}
+
+/** 목록의 한 항목을 뺀 새 목록. */
+export function removeAt<T>(items: readonly T[], index: number): T[] {
+  return items.filter((_, itemIndex) => itemIndex !== index)
+}
+
+function entriesOf(value: unknown): [string, unknown][] {
+  return isRecord(value) ? Object.entries(value) : []
+}
+
+function boundText(value: unknown): string {
+  return typeof value === 'number' ? String(value) : ''
+}
+
+/** 빈 칸은 null, 숫자가 아니면 NaN. */
+function boundValue(text: string): number | null {
+  return text.trim() === '' ? null : Number(text)
+}
+
+function objectText(value: unknown): string {
+  return isRecord(value) && Object.keys(value).length ? JSON.stringify(value, null, 2) : ''
+}
+
+/** 빈 칸은 빈 객체, 객체가 아니면 null. */
+function objectValue(text: string): Record<string, unknown> | null {
+  if (text.trim() === '') return {}
+  try {
+    const parsed = JSON.parse(text) as unknown
+    return isRecord(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+// ---------- 시험 실행 결과 ----------
+
+const DRY_RUN_STATUS: Record<string, string> = {
+  running: '진행 중',
+  completed: '완료',
+  failed: '실패',
+  no_reply: '회신 없음',
+}
+
+const DRY_RUN_ERRORS: Record<string, string> = {
+  input_missing: '데이터셋을 찾지 못했습니다.',
+  invalid_recipe: '규칙을 실행할 수 없습니다. 설정을 확인해 주세요.',
+  cleaning_failed: '정제 결과 남은 행이 없거나 실행에 실패했습니다.',
+  recipe_hash_mismatch: '사일로가 받은 규칙이 등록된 규칙과 다릅니다.',
+  timeout: '정해진 시간 안에 끝나지 않았습니다.',
+  inbox_unavailable: '사일로가 요청을 받지 못했습니다.',
+  execution_interrupted: '실행이 중간에 멈췄습니다.',
+}
+
+export function dryRunStatusLabel(status: string): string {
+  return DRY_RUN_STATUS[status] ?? '알 수 없음'
+}
+
+export function dryRunErrorMessage(error: string | null): string {
+  return (error && DRY_RUN_ERRORS[error]) || '사일로에서 실행하지 못했습니다.'
+}
+
+/** 건수 표시. 1~9건은 서버가 -1로 가려 보내므로 '10 미만'으로 쓴다. */
+export function dryRunCount(value: number | null): string {
+  if (value === null) return '-'
+  if (value < 0) return '10 미만'
+  return value.toLocaleString('ko-KR')
+}
+
+/** 보고 건수 이름을 설명표에서 찾는다. 원천 이름 자리는 그 이름을 붙이고, 그 밖의 자리 값은 붙이지 않는다. */
+export function counterLabel(entries: readonly StepCatalogEntry[], key: string): string {
+  for (const entry of entries) {
+    for (const counter of entry.counters) {
+      if (counter.key === key) return `${entry.label} · ${counter.label}`
+      const at = counter.key.indexOf('{')
+      if (at < 0 || !key.startsWith(counter.key.slice(0, at))) continue
+      return counter.key.includes('{source}')
+        ? `${entry.label} · ${counter.label} (${key.slice(at)})`
+        : `${entry.label} · ${counter.label}`
+    }
+  }
+  return `${stepLabel(entries, key.split('.')[0] ?? '')} 건수`
 }
 
 /** 배열이 아닌 일반 객체인지 확인한다. */

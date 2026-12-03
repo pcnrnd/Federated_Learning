@@ -1,3 +1,4 @@
+import { DryRunPanel } from '@/components/recipes/DryRunPanel'
 import { StepEditor } from '@/components/recipes/StepEditor'
 import { canSaveRecipe, type RecipeDraft, type RecipeFieldHint, type RecipeRecord, type StepCatalogEntry } from '@/lib/recipes'
 
@@ -148,6 +149,9 @@ export function RecipeEditor({
             onSteps={(steps) => onDraftChange({ steps })}
             onMapping={(mapping) => onDraftChange({ mapping })}
           />
+          {recipe && !editing ? (
+            <DryRunPanel key={`${recipe.name}@${recipe.version}`} name={recipe.name} version={recipe.version} catalog={catalog} />
+          ) : null}
           {formError ? <p className="text-red" role="alert">{formError}</p> : null}
           {editing && draft ? (
             <button type="button" className="btn btn-primary" disabled={pending || !canSaveRecipe(draft)} onClick={onSave}>
