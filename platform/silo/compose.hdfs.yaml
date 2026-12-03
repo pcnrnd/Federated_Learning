@@ -26,6 +26,7 @@ services:
       HDFS-SITE.XML_dfs.datanode.address: 127.0.0.1:9866
       HDFS-SITE.XML_dfs.datanode.http.address: 127.0.0.1:9864
       HDFS-SITE.XML_dfs.datanode.ipc.address: 127.0.0.1:9867
+      HDFS-SITE.XML_dfs.datanode.hostname: 127.0.0.1 # WebHDFS 쓰기 넘김 주소도 127.0.0.1로
       HDFS_NAMENODE_OPTS: -Xmx160m -XX:+UseSerialGC
       HDFS_DATANODE_OPTS: -Xmx112m -XX:+UseSerialGC
     # 처음 한 번만 포맷하고, 둘 중 하나가 죽으면 컨테이너를 끝내 restart 정책이 다시 띄운다.

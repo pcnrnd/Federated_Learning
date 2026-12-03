@@ -34,6 +34,7 @@ def test_hdfs_is_one_bounded_container_on_loopback(hdfs):
     assert env["HDFS-SITE.XML_dfs.replication"] == "1"
     assert len(env["HDFS-SITE.XML_dfs.datanode.data.dir"].split(",")) == 2
     assert "-Xmx160m" in env["HDFS_NAMENODE_OPTS"] and "-Xmx112m" in env["HDFS_DATANODE_OPTS"]
+    assert env["HDFS-SITE.XML_dfs.datanode.hostname"] == "127.0.0.1"  # WebHDFS 넘김 주소
     addresses = [v for k, v in env.items() if k.endswith(("address", "defaultFS"))]
     assert addresses and all("127.0.0.1:" in v for v in addresses), addresses
     assert all(not v.startswith("/") and ":" in v for v in spec["volumes"])  # named volume만
