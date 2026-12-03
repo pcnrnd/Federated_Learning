@@ -2,6 +2,8 @@
 #
 # 구성: 컨테이너 hdfs-siloN 1개에 NameNode·DataNode, 복제 1, 데이터 디렉터리 2개(내부 named volume),
 #       메모리 상한 512m(NameNode -Xmx160m, DataNode -Xmx112m, SerialGC).
+#       힙 밖도 묶는다(Metaspace 64m, 코드 캐시 32m, 스레드 스택 512k, C1만, malloc arena 2).
+#       dts 실측: 묶기 전 약 460MiB(스왑이 없을 때 OOM), 묶은 뒤 약 316MiB, Metaspace 약 45MiB.
 # 망:   network_mode host 로 사일로 컨테이너의 망을 같이 쓰고 모든 주소를 127.0.0.1 에만 연다.
 #       사일로 밖 호스트 포트는 없다. WebHDFS http://127.0.0.1:9870/webhdfs/v1
 # 이미지: apache/hadoop:3 을 docker load 로 미리 넣는다(pull_policy never, 내려받지 않음).
@@ -27,8 +29,9 @@ services:
       HDFS-SITE.XML_dfs.datanode.http.address: 127.0.0.1:9864
       HDFS-SITE.XML_dfs.datanode.ipc.address: 127.0.0.1:9867
       HDFS-SITE.XML_dfs.datanode.hostname: 127.0.0.1 # WebHDFS 쓰기 넘김 주소도 127.0.0.1로
-      HDFS_NAMENODE_OPTS: -Xmx160m -XX:+UseSerialGC
-      HDFS_DATANODE_OPTS: -Xmx112m -XX:+UseSerialGC
+      HDFS_NAMENODE_OPTS: -Xmx160m -XX:+UseSerialGC -Xss512k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=16m -XX:TieredStopAtLevel=1
+      HDFS_DATANODE_OPTS: -Xmx112m -XX:+UseSerialGC -Xss512k -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=32m -XX:TieredStopAtLevel=1
+      MALLOC_ARENA_MAX: "2"
     # 처음 한 번만 포맷하고, 둘 중 하나가 죽으면 컨테이너를 끝내 restart 정책이 다시 띄운다.
     # 이미지의 bash는 4.2라 wait -n이 없어 kill -0으로 둘 다 살아 있는지 본다.
     command:
