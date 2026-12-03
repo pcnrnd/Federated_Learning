@@ -17,6 +17,7 @@ export type TabId =
   | 'nodes'
   | 'silos'
   | 'data'
+  | 'recipes'
   | 'models'
   | 'analytics'
   | 'visualization'

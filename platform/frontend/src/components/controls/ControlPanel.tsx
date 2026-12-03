@@ -4,8 +4,8 @@ import { isLiveConfigured } from '@/api/client'
 import { ALGORITHM_LABEL, ALGORITHM_OPTIONS, CONFIG_BOUNDS } from '@/constants/simulation'
 import { getSimulationControls } from '@/hooks/useSimulationEngine'
 import { liveTrainingRequest } from '@/lib/liveTraining'
+import { CleaningFields } from '@/components/recipes/CleaningFields'
 import {
-  CLEANING_FORM_FIELDS,
   initialTrainingDraftRecord,
   TRAINING_FORM_FIELDS,
 } from '@/lib/pipelineFields'
@@ -462,19 +462,12 @@ export function ControlPanel() {
               </select>
             </label>
             <p className="data-subhead">정제 예약 필드 (LiveCleaningScheduler 동일)</p>
-            {CLEANING_FORM_FIELDS.map(([key, label, type]) => (
-              <label key={key} className="control-group">
-                {label}
-                <input
-                  id={`control-cleaning-${key}`}
-                  className="model-input"
-                  type={type}
-                  value={liveDraft[key] ?? ''}
-                  disabled={mode !== 'live' || livePending}
-                  onChange={(event) => patchLiveDraft({ [key]: event.target.value })}
-                />
-              </label>
-            ))}
+            <CleaningFields
+              idPrefix="control-cleaning"
+              values={liveDraft}
+              disabled={mode !== 'live' || livePending}
+              onPatch={patchLiveDraft}
+            />
           </div>
         </details>
       </div>

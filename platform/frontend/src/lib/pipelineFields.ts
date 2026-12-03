@@ -1,8 +1,10 @@
-/** LiveCleaningScheduler / UnifiedPipelineForm 공통 정제 필드 정의 */
+/** LiveCleaningScheduler / UnifiedPipelineForm 공통 정제 필드 정의.
+ * recipe-name·recipe-version은 글자 칸이 아니라 등록된 규칙 목록에서 고른다.
+ */
 export const CLEANING_FORM_FIELDS = [
   ["job_id", "작업 ID", "text"],
-  ["recipe_name", "등록 레시피 이름", "text"],
-  ["recipe_version", "레시피 버전", "text"],
+  ["recipe_name", "규칙 이름", "recipe-name"],
+  ["recipe_version", "규칙 버전", "recipe-version"],
   ["dataset_label", "로컬 데이터셋", "text"],
   ["scheduled_at", "최초 실행 시각 (빈 값: 즉시)", "datetime-local"],
   ["interval_seconds", "반복 주기 (초, 빈 값: 1회)", "number"],

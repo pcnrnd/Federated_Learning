@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import { CleaningFields } from '@/components/recipes/CleaningFields'
 import { liveTrainingRequest } from '@/lib/liveTraining'
 import {
-  CLEANING_FORM_FIELDS,
   initialTrainingDraftRecord,
   MAIN_PIPELINE_FIELD_IDS,
   TRAINING_FORM_FIELDS,
@@ -178,19 +178,12 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
       <details id="pipe-cleaning-advanced" className="parity-advanced-section">
         <summary>고급 · 실서버 정제 예약 (LiveCleaningScheduler)</summary>
         <div className="model-form-grid">
-          {CLEANING_FORM_FIELDS.map(([key, label, type]) => (
-            <label key={key} className="control-group">
-              {label}
-              <input
-                id={`pipe-cleaning-${key}`}
-                className="model-input"
-                type={type}
-                value={liveDraft[key]}
-                disabled={!liveEditable}
-                onChange={(event) => patchLiveDraft({ [key]: event.target.value })}
-              />
-            </label>
-          ))}
+          <CleaningFields
+            idPrefix="pipe-cleaning"
+            values={liveDraft}
+            disabled={!liveEditable}
+            onPatch={patchLiveDraft}
+          />
           <label className="control-group">
             대상 그룹
             <select

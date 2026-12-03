@@ -6,6 +6,7 @@ import { useSystemHeartbeat } from '@/hooks/useSystemHeartbeat'
 import { useSimulationStore } from '@/store/useSimulationStore'
 import { AnalyticsView } from '@/views/AnalyticsView'
 import { DashboardView } from '@/views/DashboardView'
+import { RecipesScreen } from '@/components/recipes/RecipesScreen'
 import { DataView } from '@/views/DataView'
 import { LogsView } from '@/views/LogsView'
 import { ModelsView } from '@/views/ModelsView'
@@ -20,6 +21,7 @@ const VIEW_REGISTRY: Record<TabId, ReactNode> = {
   nodes: <NodesView />,
   silos: <SilosView />,
   data: <DataView />,
+  recipes: <RecipesScreen />,
   models: <ModelsView />,
   analytics: <AnalyticsView />,
   visualization: <VisualizationView />,

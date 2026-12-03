@@ -70,11 +70,22 @@ export function apiErrorMessage(path: string, status: number, body: string): str
 // Pydantic input/context에는 입력한 env 값이 포함될 수 있으므로 배포 계열 응답 본문은 콘솔에도 남기지 않는다.
 const BODY_REDACTED_PREFIXES = ['/api/deployments', '/api/serving-routes', '/api/shadow-deployments']
 
-async function failedResponse(method: string, path: string, res: Response): Promise<Error> {
+/** 서버가 거절한 요청. status로 이름·버전 중복(409)을 칸에 붙이고, 화면에는 message만 쓴다. */
+export class ApiStatusError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiStatusError'
+    this.status = status
+  }
+}
+
+async function failedResponse(method: string, path: string, res: Response): Promise<ApiStatusError> {
   const body = await res.text().catch(() => '')
   const logged = BODY_REDACTED_PREFIXES.some((prefix) => path.startsWith(prefix)) ? '(본문 생략)' : body
   console.error(`[api] ${method} ${path} → HTTP ${res.status}`, logged)
-  return new Error(apiErrorMessage(path, res.status, body))
+  return new ApiStatusError(res.status, apiErrorMessage(path, res.status, body))
 }
 
 async function request(method: string, path: string, init: RequestInit): Promise<Response> {
@@ -345,6 +356,52 @@ export interface CleaningJobApi {
   generation?: number
   partitions?: number
   events?: Array<{ event_id: string; message: string; at: string; kind: string }>
+}
+
+// --- 정제 규칙 (목록·버전·단건·등록) ----------------------------------------
+
+export interface CleaningStepApi {
+  type: string
+  params: Record<string, unknown>
+}
+
+export interface CleaningRecipeApi {
+  name: string
+  version: string
+  description: string
+  steps: CleaningStepApi[]
+  created_at: string
+  mapping?: Record<string, unknown> | null
+}
+
+export interface CleaningRecipeWriteApi {
+  name: string
+  version: string
+  description: string
+  steps: CleaningStepApi[]
+  mapping?: Record<string, unknown>
+}
+
+/** 등록된 정제 규칙을 모두 가져온다. 버전마다 한 행이다. */
+export function listCleaningRecipes(): Promise<CleaningRecipeApi[]> {
+  return apiGet<CleaningRecipeApi[]>('/api/cleaning-recipes')
+}
+
+/** 한 규칙의 버전 목록을 가져온다. 경로는 이름 그대로 인코딩한다. */
+export function listCleaningRecipeVersions(name: string): Promise<CleaningRecipeApi[]> {
+  return apiGet<CleaningRecipeApi[]>(`/api/cleaning-recipes/${encodeURIComponent(name)}/versions`)
+}
+
+/** 이름과 버전이 가리키는 규칙 한 건을 가져온다. */
+export function getCleaningRecipe(name: string, version: string): Promise<CleaningRecipeApi> {
+  return apiGet<CleaningRecipeApi>(
+    `/api/cleaning-recipes/${encodeURIComponent(name)}/${encodeURIComponent(version)}`,
+  )
+}
+
+/** 새 이름·버전으로 규칙을 등록한다. 같은 이름과 버전이 있으면 409다. */
+export function registerCleaningRecipe(body: CleaningRecipeWriteApi): Promise<CleaningRecipeApi> {
+  return apiPost<CleaningRecipeApi>('/api/cleaning-recipes', body)
 }
 
 // --- 시각화 5종 (/api/visualizations · 기준 분포 목록) -------------------------

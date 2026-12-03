@@ -223,6 +223,11 @@ export const TAB_META: Record<TabId, { title: string; desc: string; icon: string
     desc: '사일로 데이터의 정제 진행과 샤딩 분산 현황을 시각화하고, 배치 스케줄러로 데이터 처리 작업을 자동화합니다.',
     icon: 'fa-database',
   },
+  recipes: {
+    title: '정제 규칙',
+    desc: '등록된 정제 규칙을 고르고, 버전을 복사하거나 JSON 파일로 가져오고 내보냅니다.',
+    icon: 'fa-filter',
+  },
   models: {
     title: '모델 버전관리',
     desc: '프로젝트별 연합 학습 모델의 버전을 등록·추적하고, 배포·롤백·보관 등 모델 생애주기를 관리합니다.',
