@@ -12,10 +12,12 @@ import os
 from flwr.app import ConfigRecord, Context, Message, RecordDict
 from flwr.clientapp import ClientApp
 
+from flower_app import cleaning_client
 from silo_sdk import training_protocol as protocol
 from silo_sdk.training_runtime import train_own_leaf
 
 app = ClientApp()
+app.query("clean")(cleaning_client.query_clean)  # 정제 규칙 받기(query.clean)
 
 
 def train_reply(round_json: str, silo_id: str, data_dir: str) -> dict[str, str]:
