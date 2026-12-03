@@ -28,7 +28,9 @@ def list_recipes_endpoint() -> list[RegisteredRecipe]:
 
 @router.post("", response_model=RegisteredRecipe, status_code=201)
 def register_recipe_endpoint(request: CleaningRecipeRequest) -> RegisteredRecipe:
-    return cleaning_recipe_service.register_recipe(request)
+    recipe = cleaning_recipe_service.register_recipe(request)
+    return RegisteredRecipe(**recipe.model_dump(),
+                            recipe_hash=cleaning_recipe_service.recipe_hash(recipe))
 
 
 @router.get("/{name}/versions", response_model=list[RegisteredRecipe])

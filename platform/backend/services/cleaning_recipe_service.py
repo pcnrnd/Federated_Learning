@@ -88,7 +88,8 @@ def pinned_hash(name: str, version: str) -> str:
     return actual
 
 
-def register_recipe(request: CleaningRecipeRequest) -> RegisteredRecipe:
+def register_recipe(request: CleaningRecipeRequest) -> CleaningRecipe:
+    """등록 본문을 돌려준다(지문 대상 그대로). 지문은 recipe_hash(본문)·API 응답에 있다"""
     # step 파라미터·허용값·매핑표 참조 사전 검증
     source_formats = (
         {name: src.format for name, src in request.mapping.sources.items()}
@@ -127,7 +128,7 @@ def register_recipe(request: CleaningRecipeRequest) -> RegisteredRecipe:
     save_recipes(raw)
     logger.info("레시피 등록: %s@%s (steps=%d, hash=%s)",
                 request.name, request.version, len(request.steps), digest[:12])
-    return RegisteredRecipe(**recipe.model_dump(), recipe_hash=digest)
+    return recipe
 
 
 def delete_recipe(name: str, version: str) -> None:

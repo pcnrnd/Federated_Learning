@@ -7,7 +7,12 @@ from fastapi.testclient import TestClient
 
 from config.cleaning_manager import load_recipes, save_recipes
 from config.server_manager import save_servers
-from models.cleaning_schemas import CleaningJobCreate, CleaningRecipeRequest, CleaningStep
+from models.cleaning_schemas import (
+    CleaningJobCreate,
+    CleaningRecipeRequest,
+    CleaningStep,
+    RegisteredRecipe,
+)
 from models.federated_schemas import SiloGroupRequest
 from services import cleaning_job_service, cleaning_recipe_service, silo_group_service
 from silo_sdk import synthetic
@@ -22,9 +27,12 @@ BASIC = [
 
 
 def _register(name="hospital", version="1.0.0", steps=None, mapping=None):
-    return cleaning_recipe_service.register_recipe(
+    """등록 본문 + 저장된 지문 (서비스는 본문만 돌려준다)"""
+    recipe = cleaning_recipe_service.register_recipe(
         CleaningRecipeRequest(name=name, version=version, steps=steps or BASIC, mapping=mapping)
     )
+    stored = load_recipes()[name][version]["recipe_hash"]
+    return RegisteredRecipe(**recipe.model_dump(), recipe_hash=stored)
 
 
 def _seed_group():
@@ -70,6 +78,20 @@ def test_central_hash_equals_silo_hash_of_fetched_body(client, mapped):
     assert digest(encoded(body)) == registered.recipe_hash  # REST 정제 매니페스트 지문과도 같다
     listed = client.get("/api/cleaning-recipes").json()
     assert [r["recipe_hash"] for r in listed] == [registered.recipe_hash]
+    assert cleaning_recipe_service.recipe_hash(registered) == registered.recipe_hash
+
+
+@pytest.mark.unit
+def test_register_api_returns_hash_and_service_returns_plain_body(client):
+    body = {"name": "api", "version": "1.0.0", "steps": [s.model_dump() for s in BASIC]}
+
+    created = client.post("/api/cleaning-recipes", json=body).json()
+    fetched = client.get("/api/cleaning-recipes/api/1.0.0").json()
+
+    assert created.pop("recipe_hash") == recipe_hash(fetched)
+    assert created == fetched
+    plain = cleaning_recipe_service.register_recipe(CleaningRecipeRequest(**{**body, "version": "1.0.1"}))
+    assert "recipe_hash" not in plain.model_dump()  # 등록 결과를 규칙 본문으로 쓰는 호출(분포 설정 등) 보호
 
 
 @pytest.mark.unit
