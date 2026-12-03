@@ -37,6 +37,13 @@ def test_silo_environment_names_the_silo_and_central(services):
 
 
 @pytest.mark.unit
+def test_silos_publish_no_host_ports_7001_to_7012(services):
+    for silo in SILOS:
+        hosts = {int(str(p).split(":")[-2]) for p in services[silo].get("ports", [])}
+        assert not hosts & set(range(7001, 7013)), silo
+
+
+@pytest.mark.unit
 def test_align_key_is_never_given_to_the_backend(services):
     assert "FED_ALIGN_KEY" not in services["backend"].get("environment", {})
 
@@ -116,11 +123,3 @@ def test_silo_images_ship_no_ssh_server_or_default_accounts(name):
 def test_silo_entrypoints_start_no_ssh(name):
     assert "service ssh" not in (PLATFORM / "silo" / name).read_text(encoding="utf-8")
 
-
-@pytest.mark.unit
-@pytest.mark.parametrize("n", range(1, 7))
-def test_minio_root_account_comes_only_from_environment(n):
-    minio = yaml.safe_load((PLATFORM / "silo" / f"compose.minio.silo{n}.yaml").read_text(encoding="utf-8"))
-    env = minio["services"]["minio"]["environment"]
-    assert env["MINIO_ROOT_USER"].startswith("${MINIO_ROOT_USER:?")
-    assert env["MINIO_ROOT_PASSWORD"].startswith("${MINIO_ROOT_PASSWORD:?")

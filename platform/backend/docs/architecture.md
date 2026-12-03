@@ -227,6 +227,20 @@
 | lineage.yaml, shadow_deployments.yaml, ab_tests.yaml | 유지관리 |
 | cleaning_recipes.yaml, cleaning_jobs.yaml | 정제 |
 
+### 6.1 사일로 HDFS
+
+사일로 원천과 정제 출력은 사일로 밖으로 나가지 않는다. 사일로 안 분산 저장소로 HDFS를 쓴다.
+
+| 항목 | 값 |
+|---|---|
+| 위치 | 사일로마다 Docker-in-Docker 안 `hdfs-siloN` 1개 (`platform/silo/compose.hdfs.yaml` → 사일로 안 `/usr/local/bin/compose.hdfs.yaml`) |
+| 구성 | NameNode·DataNode 1개, 데이터노드 1, 복제 1, 디스크(데이터 디렉터리) 2개 `/hadoop/dn1/data`·`/hadoop/dn2/data`, 메모리 상한 512m |
+| 망 | 사일로 안 127.0.0.1에만 연다 (WebHDFS `:9870`). 호스트 포트 없음 |
+| 켜고 끄기 | `FED_HDFS_AUTOSTART=1`이면 사일로 기동 때 켜진다(기본 0). 끄기는 사일로 안 compose `stop`·`down` |
+| 되돌리기 | `FED_HDFS_URL`을 빼고, 사일로 안 compose `down`(-v 없이, 볼륨 유지) |
+
+명령은 [runbook.md](./runbook.md) 2장 Step 5를 따른다.
+
 ## 7. 보안 / 개인정보
 
 ### 7.1 데이터 흐름 제약
@@ -258,12 +272,12 @@
 ### 8.1 4대 은닉 및 우회 설계 규칙
 
 1. **오픈소스 UI 직접 노출 차단 (iframe 사용 금지)**:
-   * Prometheus UI, Portainer, MinIO Console 등 타사 및 오픈소스의 기본 제어 웹 화면을 iframe이나 직접 하이퍼링크 형식으로 플랫폼 전면에 노출하는 것을 일절 금지한다.
+   * Prometheus UI, Portainer, HDFS NameNode 웹 화면 등 타사 및 오픈소스의 기본 제어 웹 화면을 iframe이나 직접 하이퍼링크 형식으로 플랫폼 전면에 노출하는 것을 일절 금지한다.
 2. **API 기반 데이터 추출 및 자체 차트 투사**:
    * 오픈소스 인프라는 순수한 **데이터 프로바이더(Data Provider)** 엔진으로만 백스테이지에서 가동한다.
    * 백엔드 API Gateway가 내부 Prometheus PromQL 및 Docker SDK를 호출하여 알맹이 데이터(JSON)만 추출한 뒤, 자체 개발한 프론트엔드 UI의 빌트인 차트 컴포넌트(Chart.js / Apache ECharts 등)를 거쳐 고유한 네온 다크 테마 디자인으로 투사한다.
 3. **단일 API 게이트웨이 은닉화**:
-   * 오픈소스 서버들의 포트(예: Prometheus `9090`, MinIO `9001`)는 외부 방화벽으로 철저히 차단한다.
+   * 오픈소스 서버들의 포트(예: Prometheus `9090`, HDFS NameNode `9870`)는 외부 방화벽으로 철저히 차단한다.
    * 오직 단일 자체 게이트웨이(예: 당사 FastAPI `8010` 포트)의 가공된 엔드포인트(`/api/v1/...`)를 통해서만 통신을 허용하여 단일화된 보안 채널을 유지한다.
 4. **브랜드 테마 오버라이딩 (Theme Overriding)**:
    * 오픈소스 프론트엔드 라이브러리를 사용하더라도 외곽 브랜딩 스타일, 네온 HSL 변수(`--accent`, `--ok`, `--danger`) 및 곡률(Border Radius `20px`)을 오버라이딩하여, 사용자로 하여금 완벽하게 일치된 당사 고유 기술 플랫폼으로 경험하게 유도한다.

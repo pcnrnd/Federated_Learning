@@ -12,11 +12,11 @@
 #         entrypoint 가 기동 때 자동 시작하고 죽으면 10초 뒤 다시 띄운다(FED_MONITOR_AUTOSTART=0 이면 끔).
 # 종료:   docker compose down
 # 포트:   호스트에는 백엔드 FED_PLATFORM_PORT(기본 8000)만 공개한다. 사일로 SSH 는 없고,
-#         Docker API(2375)·MinIO(9000/9001)는 fed-net 내부에서만 닿는다(Phase 0).
+#         Docker API(2375)는 fed-net 내부에서만 닿는다(Phase 0).
 #
-# MinIO 는 사일로마다 DinD 안에서 기동된다 — entrypoint.siloN.sh 가 컨테이너 내부에서
-# compose.minio.siloN.yaml 을 up 한다. 사일로별 데이터 격리(named volume siloN-data)를
-# 유지하기 위한 기존 설계이므로 최상위 서비스로 끌어내지 않았다.
+# HDFS 는 사일로마다 DinD 안에서 기동된다 — FED_HDFS_AUTOSTART=1 이면 entrypoint.siloN.sh 가
+# 컨테이너 내부에서 compose.hdfs.yaml 을 up 한다. 사일로 안 127.0.0.1 에만 열고 호스트 포트는 없다.
+# 사일로별 데이터 격리(named volume siloN-data)를 유지하려고 최상위 서비스로 끌어내지 않았다.
 
 # 사일로 공통 환경 — 워커·수집기(monitor)가 쓴다. FED_ALIGN_KEY(사일로 간 수직 정렬 공유 키)는
 # 사일로에만 준다 — 백엔드에는 두지 않는다 (서버가 HMAC 다이제스트를 id로 되돌릴 수 없게).
@@ -29,8 +29,6 @@ x-silo-env: &silo-env
   FED_CLEANING_AUTOSTART: ${FED_CLEANING_AUTOSTART:-1} # 예약 정제 pull worker
   FED_TRAINING_AUTOSTART: ${FED_TRAINING_AUTOSTART:-1} # live ridge/child HTTP worker
   FED_TRAINING_PORT: 8081 # fed-net 내부 HTTP 전용. host 포트를 공개하지 않는다.
-  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}         # 둘 다 비면 entrypoint 가 사일로별 임의 값을 만든다
-  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-} # 둘 다 지정해야 적용된다
 x-silo-env-1: &silo-env-1
   <<: *silo-env
   FED_SILO_ID: silo-1
@@ -97,11 +95,11 @@ services:
       context: ./silo
       dockerfile: Dockerfile.silo1
     container_name: silo-1
-    privileged: true # Docker-in-Docker 실행 권한 (내부 MinIO 기동에 필요)
+    privileged: true # Docker-in-Docker 실행 권한 (내부 HDFS 기동에 필요)
     volumes:
       # 사일로 전용 저장소 (데이터 격리). 호스트 바인드(./data/siloN)가 아닌 named volume을
       # 쓰는 이유: 내부 dockerd의 데이터 루트가 drvfs/9p(Windows 마운트) 위에 놓이면
-      # containerd 스냅샷 마운트 콜백(/dev/shm 등 생성)이 실패해 MinIO가 뜨지 못한다.
+      # containerd 스냅샷 마운트 콜백(/dev/shm 등 생성)이 실패해 안쪽 컨테이너가 뜨지 못한다.
       - silo1-data:/var/lib/docker
       - silo1-learning-data:/srv/silo-data # 배포 전 기존 writable-layer 원천/결과의 보존 이전 필요
       - ./backend/silo_sdk:/opt/silo_sdk:ro # PYTHONPATH=/opt → `import silo_sdk`

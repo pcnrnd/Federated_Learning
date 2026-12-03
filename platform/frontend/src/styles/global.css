@@ -1236,7 +1236,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   fill: #ffffff;
 }
 
-/* --- 노드 → 저장소(MinIO) → 샤드 계층 ---------------------------------- */
+/* --- 노드 → 저장소(HDFS) → 샤드 계층 ----------------------------------- */
 
 .storage-unit {
   pointer-events: all;
@@ -1249,7 +1249,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   fill: none;
 }
 
-/* 저장소 본체 = MinIO 인스턴스 하나 */
+/* 저장소 본체 = 사일로 HDFS의 저장 단위 하나 */
 .storage-unit-body {
   fill: rgb(var(--ink) / 0.05);
   stroke: rgb(var(--ink) / 0.2);

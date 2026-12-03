@@ -17,6 +17,14 @@ class ResourceLimit(BaseModel):
     disk_pct_max: float | None = Field(default=None, ge=0.0, le=100.0)
 
 
+class StorageConfig(BaseModel):
+    """사일로 안 분산 저장소의 실제 구성 값. 측정하지 못한 값은 None."""
+
+    datanodes: int | None = Field(default=None, ge=0)
+    disks: int | None = Field(default=None, ge=0)
+    blocks: int | None = Field(default=None, ge=0)
+
+
 class ResourceSample(BaseModel):
     """사일로 → 중앙 push: 시점 t의 자원 사용률 스냅샷"""
 
@@ -32,6 +40,7 @@ class ResourceSample(BaseModel):
     cpu_cores: float | None = Field(default=None, ge=0)
     mem_used_bytes: int | None = Field(default=None, ge=0)
     mem_limit_bytes: int | None = Field(default=None, ge=0)
+    storage: StorageConfig | None = None
 
 
 class ResourceAlert(BaseModel):
@@ -59,3 +68,4 @@ class ResourceUsageSummary(BaseModel):
     cpu_cores: float | None = None
     mem_used_bytes: int | None = None
     mem_limit_bytes: int | None = None
+    storage: StorageConfig | None = None

@@ -143,6 +143,14 @@ export interface ResourceUsageSummary {
   mem_used_bytes?: number | null
   mem_limit_bytes?: number | null
   capabilities?: Record<string, boolean>
+  /** 사일로 안 저장소의 실제 구성 값. 재지 못한 값은 null */
+  storage?: StorageConfigApi | null
+}
+
+export interface StorageConfigApi {
+  datanodes: number | null
+  disks: number | null
+  blocks: number | null
 }
 
 export interface SiloRegistrationApi {
