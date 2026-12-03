@@ -32,6 +32,7 @@ x-silo-env: &silo-env
   FED_CLEANING_INBOX: /srv/flower-inbox # Flower 정제 전달 폴더 (SuperNode와 같은 볼륨·경로)
   FED_HDFS_AUTOSTART: ${FED_HDFS_AUTOSTART:-0} # 1이면 사일로 안 HDFS(NameNode·DataNode) 기동. 기본 끔
   FED_HDFS_URL: ${FED_HDFS_URL:-} # 정제 출력을 쓸 WebHDFS 주소. 비면 사일로 볼륨에만 쓴다
+  FED_CLEANING_TRANSPORT: ${FED_CLEANING_TRANSPORT:-flower} # flower: clean-flower만, rest: clean-loop만 (중앙과 같은 값)
 x-silo-env-1: &silo-env-1
   <<: *silo-env
   FED_SILO_ID: silo-1
