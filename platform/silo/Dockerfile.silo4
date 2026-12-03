@@ -34,11 +34,11 @@ VOLUME /var/lib/docker
 COPY entrypoint.silo4.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# 5. MinIO compose 파일 복사 (Silo 4 전용)
-COPY compose.minio.silo4.yaml /usr/local/bin/compose.minio.yaml
+# 5. HDFS compose 파일 복사 (사일로 공통, FED_HDFS_AUTOSTART=1일 때만 기동)
+COPY compose.hdfs.yaml /usr/local/bin/compose.hdfs.yaml
 
-# 6. 포트 노출 (Docker API: 2375, MinIO: 9000, 9001)
-EXPOSE 2375 9000 9001
+# 6. 포트 노출 (Docker API: 2375). HDFS는 사일로 안 127.0.0.1에만 연다
+EXPOSE 2375
 
 # 7. 실행 명령
 ENTRYPOINT ["entrypoint.sh"]
