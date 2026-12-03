@@ -19,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import cleaning_handoff as handoff
-from . import synthetic
+from . import cleaning_output
 from .cleaning import apply_recipe, recipe_hash, verify_recipe
 from .integration import CleaningError, load_sources
 
@@ -161,17 +161,7 @@ def run_with_signals(inbox: Path, data_dir: str, silo_id: str, poll_interval: fl
 
 def dry_run_counts(data_dir: str, job: dict, recipe: dict) -> dict:
     """execute()와 같은 입력을 읽어 단계별 건수만 센다. 아무것도 쓰지 않는다."""
-    if recipe.get("mapping"):
-        paths = {name: Path(data_dir) / filename for name, filename in synthetic.SOURCE_FILES.items()}
-    else:
-        label = job["dataset_label"]
-        if Path(label).name != label or label in (".", ".."):
-            raise ValueError("로컬 데이터셋 이름이 유효하지 않습니다")
-        path = next((Path(data_dir) / f"{label}{suffix}" for suffix in (".csv", ".json")
-                     if (Path(data_dir) / f"{label}{suffix}").is_file()), None)
-        if path is None:
-            raise FileNotFoundError("지정한 사일로 로컬 데이터셋이 없습니다")
-        paths = {"rows": path}
+    paths = cleaning_output.source_paths(data_dir, job, recipe)
     tables = load_sources(paths)
     data = tables if recipe.get("mapping") else tables["rows"]
     cleaned, counters = apply_recipe(data, recipe["steps"], mapping=recipe.get("mapping"),

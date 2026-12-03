@@ -97,6 +97,16 @@ def test_recipe_runs_on_student_sources(tmp_path):
     assert manifest["step_counters"]["reconcile.orphans"] == 1
 
 
+def test_flower_dry_run_reads_student_sources_like_execute(tmp_path):
+    from silo_sdk import cleaning_flower_runner
+
+    _silo_sources(tmp_path)
+    counts = cleaning_flower_runner.dry_run_counts(str(tmp_path), {"partitions": 4, "parallelism": 2}, _recipe())
+    manifest = _execute(tmp_path, "silo-1")
+    assert (counts["rows_in"], counts["rows_out"]) == (manifest["rows_in"], manifest["rows_out"]) == (13, 2)
+    assert counts["step_counters"] == manifest["step_counters"]
+
+
 def test_measure_prerun_and_compare(tmp_path):
     split, root = tmp_path / "split", tmp_path / "root"
     for silo in measure_cleaning.SILOS:
