@@ -8,7 +8,7 @@
 |---|---|
 | Docker Desktop / dockerd | `docker version` |
 | Git clone | `Federated_Learning` 저장소 |
-| 포트 충돌 없음 | 8000(플랫폼). 사일로는 호스트 포트를 공개하지 않는다(SSH 없음, Docker API·MinIO는 내부 전용) |
+| 포트 충돌 없음 | 8000(플랫폼). 사일로는 호스트 포트를 공개하지 않는다(SSH 없음, Docker API는 내부 전용, HDFS는 사일로 안 127.0.0.1 전용) |
 
 ## 2. 기동 순서
 
@@ -22,19 +22,14 @@ docker compose -f compose.silo.yaml up -d --build
 - `silo-1` ~ `silo-3` privileged 컨테이너 기동
 - 외부 네트워크 `fed-net` 생성 (대시보드·플랫폼이 join)
 
-사일로는 호스트 포트를 공개하지 않는다. 각 사일로의 dockerd(TCP 2375)와 사일로 안 MinIO(9000 API·9001 Console)는
-아래 내부 경로로만 닿는다.
+사일로는 호스트 포트를 공개하지 않는다. 각 사일로의 dockerd(TCP 2375)는 아래 내부 경로로만 닿는다.
 
 | 대상 | 호스트에서 | 같은 `fed-net`의 컨테이너에서 |
 |------|-----------|-------------------------------|
 | 사일로 Docker API | `docker exec silo-1 docker ps` | `tcp://silo-1:2375` |
-| MinIO API | `docker exec silo-1 curl -f http://localhost:9000/minio/health/live` | `http://silo-1:9000` |
-| MinIO Console | 없음(호스트 미공개) | `http://silo-1:9001` |
 
 - `silo-2`·`silo-3`은 이름만 바꾼다.
-- MinIO 루트 계정은 저장소에 없다. `platform/compose.yaml`은 호스트 `.env`의 `MINIO_ROOT_USER`·`MINIO_ROOT_PASSWORD`를
-  사일로에 넘기고, 값이 없으면(또는 `silo/compose.silo.yaml`로 띄우면) 사일로가 첫 기동 때 임의 값을 만들어
-  사일로 안 `/var/lib/docker/.minio-root.env`(0600)에 두고 재기동에도 그 값을 쓴다.
+- 사일로 안 HDFS(`FED_HDFS_AUTOSTART=1`일 때)는 사일로 안 127.0.0.1에만 열려 호스트·`fed-net`에서 닿지 않는다. 확인은 `docker exec`로 한다(Step 5).
 
 ### Step 2 — 연합 플랫폼 (fed-platform)
 
@@ -88,6 +83,45 @@ docker exec silo-4 python3 /opt/silo_scripts/silo_worker.py align --central http
 
 E2E 드라이버(`scripts/e2e_phase1.py`·`e2e_phase2.py`)도 마운트된 워커를 쓴다. 리눅스 호스트에서는
 `--distro ""`(기본)로 WSL 없이 docker를 바로 부른다.
+
+### Step 5 — (선택) 사일로 HDFS
+
+사일로마다 Docker-in-Docker 안에 HDFS 컨테이너 `hdfs-siloN` 1개를 띄운다. 구성 파일은
+`platform/silo/compose.hdfs.yaml`이고, 사일로 이미지 빌드 때 사일로 안 `/usr/local/bin/compose.hdfs.yaml`로 들어간다.
+
+| 항목 | 값 |
+|---|---|
+| 이미지 | `apache/hadoop:3` — 사일로 안에서 내려받지 않는다(`pull_policy: never`). 미리 `docker load`로 넣는다 |
+| 구성 | 컨테이너 1개에 NameNode·DataNode, 데이터노드 1, 복제 1(`dfs.replication=1`) |
+| 디스크 | 데이터 디렉터리 2개 `/hadoop/dn1/data`·`/hadoop/dn2/data`(사일로 안 named volume `hdfs_dn1`·`hdfs_dn2`), NameNode `/hadoop/nn/name`(`hdfs_nn`) |
+| 메모리 상한 | 512m (NameNode `-Xmx160m`, DataNode `-Xmx112m`, SerialGC) |
+| 주소 | 사일로 안 127.0.0.1만: RPC `8020`, WebHDFS `http://127.0.0.1:9870/webhdfs/v1`, DataNode `9864`·`9866`·`9867`. 호스트 포트 없음 |
+| 켜는 스위치 | 사일로 환경 `FED_HDFS_AUTOSTART=1`일 때만 entrypoint가 기동한다(기본 0). 뜨지 않아도 수집기·정제·학습 워커는 그대로 기동 |
+
+켜기 (사일로 1곳씩, silo-1 예):
+
+```bash
+# 1) 이미지 반입 — 호스트에서 1회 저장해 사일로마다 넣는다
+docker save apache/hadoop:3 -o /tmp/hadoop3.tar
+docker exec -i silo-1 docker load < /tmp/hadoop3.tar
+# 2) 사일로 안에서 올린다 (또는 FED_HDFS_AUTOSTART=1로 사일로를 다시 만든다)
+docker exec -e SILO_NUM=1 silo-1 docker-compose -f /usr/local/bin/compose.hdfs.yaml up -d
+# 3) 확인 — safe mode OFF, 살아 있는 데이터노드 1
+docker exec silo-1 docker exec hdfs-silo1 hdfs dfsadmin -safemode get
+docker exec silo-1 curl -s 'http://127.0.0.1:9870/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState' | grep NumLiveDataNodes
+```
+
+끄기:
+
+```bash
+docker exec -e SILO_NUM=1 silo-1 docker-compose -f /usr/local/bin/compose.hdfs.yaml stop   # 잠시 멈춤
+docker exec -e SILO_NUM=1 silo-1 docker-compose -f /usr/local/bin/compose.hdfs.yaml down   # 내림 (-v 없이: 볼륨 유지)
+```
+
+되돌리기 (HDFS 없이 지금 동작으로):
+
+1. 사일로 환경에서 `FED_HDFS_URL`(정제 출력의 HDFS 연결 주소)을 뺀다. 정제 출력은 사일로 볼륨 `/srv/silo-data`의 rows.json만 쓴다.
+2. `FED_HDFS_AUTOSTART`를 빼거나 0으로 두고 위 `down`으로 내린다. `-v`를 붙이지 않아 `hdfs_nn`·`hdfs_dn1`·`hdfs_dn2` 볼륨은 남고, 다시 켜면 이어 쓴다.
 
 ## 3. 헬스체크
 

@@ -92,7 +92,7 @@ npm run preview    # build 결과 미리보기
 │   │   └── src/  # main / App / views / components / store / hooks / lib
 │   ├── backend/  # 연합 MLOps 플랫폼 백엔드 (FastAPI, flower_app/ = engine=flower 작업의 Flower 앱)
 │   ├── flower/   # Flower 서비스 (SuperLink 1 + SuperNode 6 이미지·compose)
-│   └── silo/     # 사일로 컨테이너 (Docker-in-Docker + MinIO)
+│   └── silo/     # 사일로 컨테이너 (Docker-in-Docker + 사일로 안 HDFS)
 ├── docs/        # 설계 문서 · 스펙
 ├── img/         # 화면 캡처
 ├── backup/      # 레거시 보관 (node_management · node_management_v0,2 · silo copy · poc · poc2 · test)
@@ -100,5 +100,12 @@ npm run preview    # build 결과 미리보기
 ```
 
 > 더 이상 사용하지 않는 이전 세대 디렉터리는 이력 보존을 위해 삭제하지 않고 [`backup/`](backup/) 아래로 옮겨 두었습니다.
+
+### 사일로 HDFS
+
+사일로마다 Docker-in-Docker 안에 HDFS 컨테이너 `hdfs-siloN` 1개를 둔다(`platform/silo/compose.hdfs.yaml`).
+데이터노드 1·복제 1·데이터 디렉터리 2개(`/hadoop/dn1/data`·`/hadoop/dn2/data`)·메모리 상한 512m이고, 사일로 안 127.0.0.1에만 연다.
+`FED_HDFS_AUTOSTART=1`일 때만 켜지고(기본 0), 끄기는 사일로 안 `docker-compose -f /usr/local/bin/compose.hdfs.yaml down`(-v 없이 볼륨 유지),
+되돌리기는 `FED_HDFS_URL`을 빼고 같은 `down`이다. 이미지 반입·확인 명령은 [runbook](platform/backend/docs/runbook.md) 2장 Step 5에 있다.
 
 자세한 앱 아키텍처·데이터 흐름·설정값은 [`platform/frontend/README.md`](platform/frontend/README.md)를 참고하세요.
