@@ -177,6 +177,30 @@ class CleaningRecipeRequest(BaseModel):
         return v
 
 
+class DryRunRequest(BaseModel):
+    """시험 실행 요청 — 규칙을 그룹 사일로에서 저장 없이 돌려 단계별 건수만 받는다"""
+
+    group_id: str = Field(..., min_length=1)
+    dataset_label: str = Field(..., min_length=1)
+
+
+class DryRunSilo(BaseModel):
+    """사일로 하나의 시험 실행 건수 — 1~9건은 -1로 가린다. 행 단위 값은 없다"""
+
+    silo_id: str
+    status: Literal["completed", "failed", "no_reply"]
+    rows_in: int | None = None
+    rows_out: int | None = None
+    step_counters: dict[str, int] = Field(default_factory=dict)
+    error: str | None = None
+
+
+class DryRunResult(BaseModel):
+    dry_run_id: str
+    status: Literal["running", "completed", "failed"]
+    silos: list[DryRunSilo] = Field(default_factory=list)
+
+
 class CleaningRecipe(BaseModel):
     name: str
     version: str

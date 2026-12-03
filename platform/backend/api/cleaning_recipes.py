@@ -6,10 +6,12 @@ from fastapi import APIRouter
 from models.cleaning_schemas import (
     CleaningRecipe,
     CleaningRecipeRequest,
+    DryRunRequest,
+    DryRunResult,
     RegisteredRecipe,
     StepCatalogEntry,
 )
-from services import cleaning_recipe_service
+from services import cleaning_recipe_service, flower_cleaning
 from services.cleaning_recipes import step_catalog
 
 router = APIRouter(prefix="/api/cleaning-recipes", tags=["cleaning-recipes"])
@@ -47,3 +49,15 @@ def get_recipe_endpoint(name: str, version: str) -> CleaningRecipe:
 def delete_recipe_endpoint(name: str, version: str) -> dict[str, bool]:
     cleaning_recipe_service.delete_recipe(name, version)
     return {"ok": True}
+
+
+@router.post("/{name}/{version}/dry-runs", response_model=DryRunResult, status_code=202)
+def submit_dry_run_endpoint(name: str, version: str, request: DryRunRequest) -> DryRunResult:
+    """시험 실행 — 사일로가 저장·HDFS 없이 단계별 건수만 센다(1~9건은 가림)"""
+    dry_run_id = flower_cleaning.submit_dry_run(name, version, request.group_id, request.dataset_label)
+    return DryRunResult(dry_run_id=dry_run_id, status="running")
+
+
+@router.get("/{name}/{version}/dry-runs/{dry_run_id}", response_model=DryRunResult)
+def get_dry_run_endpoint(name: str, version: str, dry_run_id: str) -> DryRunResult:
+    return DryRunResult(**flower_cleaning.dry_run_result(name, version, dry_run_id))

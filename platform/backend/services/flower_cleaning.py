@@ -6,6 +6,8 @@
 - ServerApp(flower_app.cleaning_server)이 노드마다 query.clean을 보내고 회신을 result.json에 쓴다.
 - 회신은 cleaning_execution.apply_flower_reply로 기존 몫 보고 검증·실패 모델(재시도 가능 오류만 max_attempts)에 넣는다.
   회신이 없는 몫은 timeout(재시도 가능)이다.
+- 시험 실행(R4): 규칙 하나를 그룹 사일로에 dry_run으로 보내 단계별 건수만 받는다. 작업·몫 상태는 바꾸지 않고
+  사일로는 저장·HDFS 쓰기를 하지 않는다(F4). 1~9건은 사일로와 중앙 둘 다 -1로 가린다.
 """
 from __future__ import annotations
 
@@ -13,6 +15,8 @@ import hashlib
 import json
 import logging
 import os
+import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -20,8 +24,9 @@ from fastapi import HTTPException
 
 from flower_app import cleaning_messages as messages
 from models.cleaning_schemas import CleaningJob
-from services import cleaning_execution, cleaning_recipe_service, flower_engine
+from services import cleaning_execution, cleaning_recipe_service, flower_engine, silo_group_service
 from services import cleaning_job_service as jobs
+from silo_sdk import cleaning_handoff as handoff
 
 logger = logging.getLogger(__name__)
 
@@ -197,3 +202,84 @@ def tick() -> list[str]:
             touched.append(job.job_id)
         break  # 한 tick에 1개
     return touched
+
+
+# ---------- 시험 실행 (계획 R4): 사일로가 저장·HDFS 없이 단계별 건수만, 10 미만은 가림 ----------
+
+DRY_RUN_PREFIX = "dryrun-"
+DRY_RUN_SECONDS = 300.0  # 사일로가 건수를 셀 시간 (회신 ttl은 여기에 60초를 더한다)
+
+
+def _dry_dir(dry_run_id: str) -> Path:
+    if not (dry_run_id.startswith(DRY_RUN_PREFIX) and dry_run_id[len(DRY_RUN_PREFIX):].isalnum()):
+        raise HTTPException(status_code=404, detail="시험 실행이 없습니다")
+    return flower_engine._exchange_dir() / f"clean-{dry_run_id}"
+
+
+def submit_dry_run(name: str, version: str, group_id: str, dataset_label: str) -> str:
+    """규칙 하나를 그룹 사일로에 시험 실행으로 보낸다. 작업·몫 상태는 바꾸지 않는다."""
+    flower_engine.require_configured()
+    recipe = cleaning_recipe_service.get_recipe(name, version)
+    recipe_hash = cleaning_recipe_service.pinned_hash(name, version)
+    members = silo_group_service.get_group(group_id).member_node_ids
+    if not members:
+        raise HTTPException(status_code=400, detail=f"그룹 '{group_id}'에 사일로가 없습니다")
+    dry_run_id = DRY_RUN_PREFIX + uuid.uuid4().hex[:16]
+    config = messages.request_config(
+        job_id=dry_run_id, generation=0,
+        shards=[{"shard": i, "silo_id": s, "attempt": uuid.uuid4().hex} for i, s in enumerate(members)],
+        recipe=recipe.model_dump(mode="json"), recipe_hash=recipe_hash, recipe_name=name,
+        recipe_version=version, dataset_label=dataset_label, partitions=1, parallelism=1,
+        deadline=time.time() + DRY_RUN_SECONDS, dry_run=True)
+    try:
+        if flower_engine._busy():
+            raise HTTPException(status_code=409, detail="다른 실행이 끝난 뒤 다시 시험해 주세요")
+        folder = _dry_dir(dry_run_id)
+        run_id = flower_engine.submit_dir(folder, {"kind": "clean", "job_id": dry_run_id,
+                                                   "generation": 0, "config": config})
+    except flower_engine.FlowerCliError as exc:
+        raise HTTPException(status_code=503, detail="시험 실행을 보내지 못했습니다") from exc
+    (folder / "run.json").write_text(json.dumps({"run_id": run_id, "silos": members,
+                                              "recipe": [name, version]}), encoding="utf-8")
+    return dry_run_id
+
+
+def _counts(reply: dict) -> dict:
+    """사일로가 가린 값을 믿지 않고 중앙에서 한 번 더 가린다 (1~9건 → -1)."""
+    hidden = handoff.hide_small({"rows_in": reply.get("rows_in", 0), "rows_out": reply.get("rows_out", 0)})
+    return {**hidden, "step_counters": handoff.hide_small(reply.get("step_counters", {}))}
+
+
+def dry_run_result(name: str, version: str, dry_run_id: str) -> dict:
+    """상태 running|completed|failed와 사일로별 건수. 행 단위 값은 없다."""
+    folder = _dry_dir(dry_run_id)
+    try:
+        run = json.loads((folder / "run.json").read_bytes())
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="시험 실행이 없습니다") from exc
+    if run.get("recipe") != [name, version]:
+        raise HTTPException(status_code=404, detail="시험 실행이 없습니다")
+    try:
+        status, _ = flower_engine.run_status(int(run["run_id"]))
+    except flower_engine.FlowerCliError:
+        status = "unknown"
+    if not status.startswith("finished"):
+        return {"dry_run_id": dry_run_id, "status": "running", "silos": []}
+    try:
+        result = json.loads((folder / "result.json").read_bytes())
+    except (OSError, ValueError):
+        result = {"replies": []}
+    replies = {r["silo_id"]: r for r in result.get("replies", []) if r.get("dry_run") is True}
+    silos = []
+    for silo_id in run["silos"]:
+        reply = replies.get(silo_id)
+        if reply is None:
+            silos.append({"silo_id": silo_id, "status": "no_reply", "rows_in": None, "rows_out": None,
+                          "step_counters": {}, "error": None})
+        elif reply["status"] == "failed":
+            silos.append({"silo_id": silo_id, "status": "failed", "rows_in": None, "rows_out": None,
+                          "step_counters": {}, "error": reply.get("error")})
+        else:
+            silos.append({"silo_id": silo_id, "status": "completed", "error": None, **_counts(reply)})
+    ok = all(s["status"] == "completed" for s in silos)
+    return {"dry_run_id": dry_run_id, "status": "completed" if ok else "failed", "silos": silos}

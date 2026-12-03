@@ -120,6 +120,9 @@ SERVER_RESULT = {"kind", "job_id", "generation", "replies", "errors", "missing"}
                           "recipe_hash"}),
     ("StepCatalogEntry", {"type", "label", "group", "group_label", "summary", "needs_mapping",
                           "params", "report_label", "counters"}),
+    ("DryRunRequest", {"group_id", "dataset_label"}),
+    ("DryRunSilo", {"silo_id", "status", "rows_in", "rows_out", "step_counters", "error"}),
+    ("DryRunResult", {"dry_run_id", "status", "silos"}),
 ])
 def test_cleaning_report_and_api_fields_match_allowlist(model_name, allowed):
     from models import cleaning_schemas
