@@ -159,6 +159,19 @@ if [ "${FED_CLEANING_AUTOSTART:-0}" = "1" ] && [ -n "$FED_CENTRAL" ] && [ -n "$F
     ) &
     CLEANING_PID=$!
 fi
+# Flower 정제(query.clean): SuperNode가 전달 폴더에 둔 요청을 이 사일로에서 정제한다(중앙 주소 없이).
+if [ "${FED_CLEANING_AUTOSTART:-0}" = "1" ] && [ -n "$FED_SILO_ID" ] \
+    && [ -f /opt/silo_scripts/silo_worker.py ]; then
+    (
+        trap 'kill $! 2>/dev/null; wait $! 2>/dev/null; exit 0' TERM
+        while true; do
+            python3 /opt/silo_scripts/silo_worker.py clean-flower --silo-id "$FED_SILO_ID" \
+                > /tmp/cleaning-flower.log 2>&1 &
+            wait $!
+            sleep 10 & wait $!
+        done
+    ) &
+fi
 # live 학습 HTTP 수신/실제 optimizer. 원천/own/inbox/outbox는 같은 silo-local volume에 보존.
 if [ "${FED_TRAINING_AUTOSTART:-0}" = "1" ] && [ -n "$FED_CENTRAL" ] && [ -n "$FED_SILO_ID" ] \
     && [ -f /opt/silo_scripts/silo_worker.py ]; then
