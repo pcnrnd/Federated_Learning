@@ -3,10 +3,17 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from models.cleaning_schemas import CleaningRecipe, CleaningRecipeRequest
+from models.cleaning_schemas import CleaningRecipe, CleaningRecipeRequest, StepCatalogEntry
 from services import cleaning_recipe_service
+from services.cleaning_recipes import step_catalog
 
 router = APIRouter(prefix="/api/cleaning-recipes", tags=["cleaning-recipes"])
+
+
+@router.get("/steps", response_model=list[StepCatalogEntry])
+def list_steps_endpoint() -> list[StepCatalogEntry]:
+    """정제 단계 14종 설명표 — 덱 7쪽 순서(통합 6종 → 기본 정제 8종)"""
+    return step_catalog()
 
 
 @router.get("", response_model=list[CleaningRecipe])

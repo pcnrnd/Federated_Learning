@@ -1,0 +1,664 @@
+[
+  {
+    "type": "map_schema",
+    "label": "형식 맞춤",
+    "group": "integration",
+    "group_label": "통합",
+    "summary": "원천 열을 공통 형식으로, 매핑 밖 열은 버림",
+    "needs_mapping": true,
+    "params": [
+      {
+        "name": "sources",
+        "label": "원천 목록",
+        "type": "sources",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "변환 실패 사유별 건수",
+    "counters": [
+      {
+        "key": "map_schema",
+        "label": "변환 행 수"
+      },
+      {
+        "key": "map_schema.rows.{source}",
+        "label": "원천별 변환 행 수"
+      },
+      {
+        "key": "map_schema.code_unmapped",
+        "label": "코드표에 없는 값 수"
+      },
+      {
+        "key": "map_schema.cast_failed",
+        "label": "형식 변환 실패 수"
+      },
+      {
+        "key": "map_schema.unknown_unit",
+        "label": "모르는 단위 수"
+      }
+    ]
+  },
+  {
+    "type": "union_sources",
+    "label": "수평 결합",
+    "group": "integration",
+    "group_label": "통합",
+    "summary": "행 이어 붙이기, 같은 키는 처음 행만",
+    "needs_mapping": true,
+    "params": [
+      {
+        "name": "sources",
+        "label": "원천 목록",
+        "type": "tables",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "into",
+        "label": "결과 표",
+        "type": "table",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "keys",
+        "label": "키 목록",
+        "type": "columns",
+        "required": false,
+        "default": null,
+        "allowed": null,
+        "description": "비우면 매핑표의 키"
+      }
+    ],
+    "report_label": "원천 안·원천 간 중복 수",
+    "counters": [
+      {
+        "key": "union_sources",
+        "label": "제거한 중복 수"
+      },
+      {
+        "key": "union_sources.duplicates.within",
+        "label": "원천 안 중복 수"
+      },
+      {
+        "key": "union_sources.duplicates.cross",
+        "label": "원천 간 중복 수"
+      },
+      {
+        "key": "union_sources.in.{source}",
+        "label": "원천별 입력 행 수"
+      },
+      {
+        "key": "union_sources.combined",
+        "label": "입력 행 합"
+      },
+      {
+        "key": "union_sources.out",
+        "label": "결과 행 수"
+      }
+    ]
+  },
+  {
+    "type": "join_sources",
+    "label": "수직 결합",
+    "group": "integration",
+    "group_label": "통합",
+    "summary": "키로 inner join, 왼쪽 값 우선",
+    "needs_mapping": true,
+    "params": [
+      {
+        "name": "left",
+        "label": "왼쪽 표",
+        "type": "table",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "right",
+        "label": "오른쪽 표",
+        "type": "table",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "into",
+        "label": "결과 표",
+        "type": "table",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "keys",
+        "label": "키 목록",
+        "type": "columns",
+        "required": false,
+        "default": null,
+        "allowed": null,
+        "description": "비우면 매핑표의 키"
+      }
+    ],
+    "report_label": "키 불일치·키 결측 제외 수",
+    "counters": [
+      {
+        "key": "join_sources",
+        "label": "제외 수 합"
+      },
+      {
+        "key": "join_sources.excluded.left_only",
+        "label": "왼쪽에만 있는 키 제외 수"
+      },
+      {
+        "key": "join_sources.excluded.right_only",
+        "label": "오른쪽에만 있는 키 제외 수"
+      },
+      {
+        "key": "join_sources.excluded.missing_key",
+        "label": "키 결측 제외 수"
+      },
+      {
+        "key": "join_sources.excluded.right_duplicate",
+        "label": "오른쪽 중복 키 제외 수"
+      },
+      {
+        "key": "join_sources.in.left",
+        "label": "왼쪽 입력 행 수"
+      },
+      {
+        "key": "join_sources.in.right",
+        "label": "오른쪽 입력 행 수"
+      },
+      {
+        "key": "join_sources.matched",
+        "label": "결합 행 수"
+      }
+    ]
+  },
+  {
+    "type": "parse_records",
+    "label": "기록 변환",
+    "group": "integration",
+    "group_label": "통합",
+    "summary": "기록 1건을 공통 열 행으로",
+    "needs_mapping": true,
+    "params": [
+      {
+        "name": "source",
+        "label": "기록 원천",
+        "type": "source",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "into",
+        "label": "결과 표",
+        "type": "table",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "변환 실패 수",
+    "counters": [
+      {
+        "key": "parse_records",
+        "label": "변환 행 수"
+      },
+      {
+        "key": "parse_records.in",
+        "label": "입력 기록 수"
+      },
+      {
+        "key": "parse_records.out",
+        "label": "결과 행 수"
+      },
+      {
+        "key": "parse_records.conversion_failed",
+        "label": "변환 실패 수"
+      },
+      {
+        "key": "parse_records.conversion_failed.{reason}",
+        "label": "사유별 변환 실패 수"
+      }
+    ]
+  },
+  {
+    "type": "reconcile",
+    "label": "충돌 해소",
+    "group": "integration",
+    "group_label": "통합",
+    "summary": "우선 원천 → 최신 시각 → 오차 안 평균, 밖은 결측",
+    "needs_mapping": true,
+    "params": [
+      {
+        "name": "target",
+        "label": "대상 표",
+        "type": "table",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "sources",
+        "label": "원천",
+        "type": "tables",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "columns",
+        "label": "열",
+        "type": "columns",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "into",
+        "label": "결과 표",
+        "type": "table",
+        "required": false,
+        "default": null,
+        "allowed": null,
+        "description": "비우면 대상 표"
+      },
+      {
+        "name": "priority",
+        "label": "우선 원천",
+        "type": "tables",
+        "required": false,
+        "default": null,
+        "allowed": null,
+        "description": "비우면 대상 표가 우선"
+      },
+      {
+        "name": "tolerance",
+        "label": "허용 오차",
+        "type": "number",
+        "required": false,
+        "default": 0,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "충돌 수, 규칙별 해소 수",
+    "counters": [
+      {
+        "key": "reconcile",
+        "label": "충돌 수"
+      },
+      {
+        "key": "reconcile.conflicts",
+        "label": "충돌 수"
+      },
+      {
+        "key": "reconcile.resolved.priority",
+        "label": "우선 원천으로 해소 수"
+      },
+      {
+        "key": "reconcile.resolved.latest",
+        "label": "최신 시각으로 해소 수"
+      },
+      {
+        "key": "reconcile.resolved.tolerance",
+        "label": "오차 안 평균으로 해소 수"
+      },
+      {
+        "key": "reconcile.unresolved",
+        "label": "미해소 수"
+      },
+      {
+        "key": "reconcile.orphans",
+        "label": "대상 표에 없는 행 수"
+      },
+      {
+        "key": "reconcile.out",
+        "label": "결과 행 수"
+      }
+    ]
+  },
+  {
+    "type": "validate_schema",
+    "label": "최종 검사",
+    "group": "integration",
+    "group_label": "통합",
+    "summary": "존재·형식·유한·범위 위반 행 제외, 0건이면 실패",
+    "needs_mapping": true,
+    "params": [
+      {
+        "name": "source",
+        "label": "검사할 표",
+        "type": "table",
+        "required": false,
+        "default": null,
+        "allowed": null,
+        "description": "비우면 직전 결과 표"
+      }
+    ],
+    "report_label": "위반 사유별 제외 수",
+    "counters": [
+      {
+        "key": "validate_schema",
+        "label": "제외 행 수"
+      },
+      {
+        "key": "validate_schema.excluded.missing",
+        "label": "값 없음 제외 수"
+      },
+      {
+        "key": "validate_schema.excluded.type_mismatch",
+        "label": "형식 위반 제외 수"
+      },
+      {
+        "key": "validate_schema.excluded.non_finite",
+        "label": "유한하지 않은 값 제외 수"
+      },
+      {
+        "key": "validate_schema.excluded.out_of_range",
+        "label": "범위 밖 제외 수"
+      },
+      {
+        "key": "validate_schema.out",
+        "label": "통과 행 수"
+      }
+    ]
+  },
+  {
+    "type": "drop_nulls",
+    "label": "결측 행 제거",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "지정 열이 빈 행 제거",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "columns",
+        "label": "열 목록",
+        "type": "columns",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "제거 행 수",
+    "counters": [
+      {
+        "key": "drop_nulls",
+        "label": "제거 행 수"
+      }
+    ]
+  },
+  {
+    "type": "clip_outliers",
+    "label": "이상값 보정",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "범위 밖 값을 경계값으로",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "column",
+        "label": "열",
+        "type": "column",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "lower",
+        "label": "하한",
+        "type": "number",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "upper",
+        "label": "상한",
+        "type": "number",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "보정 값 수",
+    "counters": [
+      {
+        "key": "clip_outliers",
+        "label": "보정 값 수"
+      }
+    ]
+  },
+  {
+    "type": "dedupe",
+    "label": "중복 제거",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "같은 키 조합 행 제거",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "keys",
+        "label": "키 목록",
+        "type": "columns",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "제거 행 수",
+    "counters": [
+      {
+        "key": "dedupe",
+        "label": "제거 행 수"
+      }
+    ]
+  },
+  {
+    "type": "cast",
+    "label": "자료형 변환",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "정수·실수·문자·참거짓으로 변환",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "column",
+        "label": "열",
+        "type": "column",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "to",
+        "label": "바꿀 형식",
+        "type": "choice",
+        "required": true,
+        "default": null,
+        "allowed": [
+          {
+            "value": "int",
+            "label": "정수"
+          },
+          {
+            "value": "float",
+            "label": "실수"
+          },
+          {
+            "value": "str",
+            "label": "문자"
+          },
+          {
+            "value": "bool",
+            "label": "참거짓"
+          }
+        ],
+        "description": ""
+      }
+    ],
+    "report_label": "변환 건수",
+    "counters": [
+      {
+        "key": "cast",
+        "label": "변환 건수"
+      }
+    ]
+  },
+  {
+    "type": "normalize",
+    "label": "정규화",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "z-score(기본) 또는 min-max",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "column",
+        "label": "열",
+        "type": "column",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "method",
+        "label": "방식",
+        "type": "choice",
+        "required": false,
+        "default": "zscore",
+        "allowed": [
+          {
+            "value": "zscore",
+            "label": "z-score"
+          },
+          {
+            "value": "minmax",
+            "label": "min-max"
+          }
+        ],
+        "description": ""
+      }
+    ],
+    "report_label": "처리 건수",
+    "counters": [
+      {
+        "key": "normalize",
+        "label": "처리 건수"
+      }
+    ]
+  },
+  {
+    "type": "trim_whitespace",
+    "label": "공백 제거",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "문자열 앞뒤 공백 제거",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "columns",
+        "label": "열 목록",
+        "type": "columns",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "처리 건수",
+    "counters": [
+      {
+        "key": "trim_whitespace",
+        "label": "처리 건수"
+      }
+    ]
+  },
+  {
+    "type": "lowercase",
+    "label": "소문자화",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "문자열을 소문자로",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "columns",
+        "label": "열 목록",
+        "type": "columns",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "처리 건수",
+    "counters": [
+      {
+        "key": "lowercase",
+        "label": "처리 건수"
+      }
+    ]
+  },
+  {
+    "type": "regex_filter",
+    "label": "정규식 필터",
+    "group": "basic",
+    "group_label": "기본 정제",
+    "summary": "패턴에 맞지 않는 행 제거",
+    "needs_mapping": false,
+    "params": [
+      {
+        "name": "column",
+        "label": "열",
+        "type": "column",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      },
+      {
+        "name": "pattern",
+        "label": "패턴",
+        "type": "text",
+        "required": true,
+        "default": null,
+        "allowed": null,
+        "description": ""
+      }
+    ],
+    "report_label": "제거 행 수",
+    "counters": [
+      {
+        "key": "regex_filter",
+        "label": "제거 행 수"
+      }
+    ]
+  }
+]

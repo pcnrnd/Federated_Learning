@@ -40,6 +40,53 @@ Fingerprint = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 ColumnType = Literal["str", "int", "float", "bool"]
 
 
+StepGroup = Literal["integration", "basic"]
+# 매개변수 형식 — 열·표 이름(하나·목록), 매핑표 원천 이름(하나·목록), 숫자, 글자, 허용값 중 하나
+StepParamType = Literal[
+    "column", "columns", "table", "tables", "source", "sources", "number", "text", "choice"
+]
+
+
+class StepParamChoice(BaseModel):
+    """허용값 하나 — 저장 값과 화면 표기"""
+
+    value: str
+    label: str
+
+
+class StepParamSpec(BaseModel):
+    """단계 매개변수 하나의 설명 — 화면 폼과 서버 검사가 같은 표를 쓴다"""
+
+    name: str
+    label: str
+    type: StepParamType
+    required: bool
+    default: Any = None
+    allowed: list[StepParamChoice] | None = None
+    description: str = ""
+
+
+class StepCounterSpec(BaseModel):
+    """보고 건수 하나 — key의 {source}·{reason} 자리는 실제 원천·사유 이름으로 바뀐다"""
+
+    key: str
+    label: str
+
+
+class StepCatalogEntry(BaseModel):
+    """GET /api/cleaning-recipes/steps 항목 — 덱 7쪽 정제 단계 14종 중 하나"""
+
+    type: StepType
+    label: str
+    group: StepGroup
+    group_label: str
+    summary: str
+    needs_mapping: bool
+    params: list[StepParamSpec]
+    report_label: str
+    counters: list[StepCounterSpec]
+
+
 class CleaningStep(BaseModel):
     """레시피의 단일 정제 단계 — 메타데이터만 (실제 적용은 사일로 SDK)"""
 

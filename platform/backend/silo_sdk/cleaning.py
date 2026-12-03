@@ -234,6 +234,9 @@ def apply_recipe(
     for step_index, step in enumerate(steps):
         step_type = step["type"]
         params = step.get("params", {})
+        if step_type == "reconcile" and "into" not in params:
+            # 결과 표는 덱 7쪽 설정 밖이라 선택이다. 비우면 대상 표를 고친 결과로 바꾼다.
+            params = {**params, "into": params.get("target")}
         if step_type in _MULTI_SOURCE_STEPS:
             mapping = integration.require_mapping(mapping, step_type)
             if step_type == "map_schema" and partitions > 1:
