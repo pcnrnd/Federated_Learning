@@ -37,6 +37,9 @@ def test_hdfs_is_one_bounded_container_on_loopback(hdfs):
     addresses = [v for k, v in env.items() if k.endswith(("address", "defaultFS"))]
     assert addresses and all("127.0.0.1:" in v for v in addresses), addresses
     assert all(not v.startswith("/") and ":" in v for v in spec["volumes"])  # named volume만
+    script = spec["command"][-1]
+    assert "wait -n" not in script  # 이미지 bash 4.2에는 없다
+    assert "$$nn" in script and "$$dn" in script  # compose 치환을 피한 셸 변수
 
 
 @pytest.mark.unit

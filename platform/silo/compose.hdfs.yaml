@@ -29,14 +29,15 @@ services:
       HDFS_NAMENODE_OPTS: -Xmx160m -XX:+UseSerialGC
       HDFS_DATANODE_OPTS: -Xmx112m -XX:+UseSerialGC
     # 처음 한 번만 포맷하고, 둘 중 하나가 죽으면 컨테이너를 끝내 restart 정책이 다시 띄운다.
+    # 이미지의 bash는 4.2라 wait -n이 없어 kill -0으로 둘 다 살아 있는지 본다.
     command:
       - bash
       - -c
       - |
         [ -d /hadoop/nn/name/current ] || hdfs namenode -format -nonInteractive -force || exit 1
-        hdfs namenode &
-        hdfs datanode &
-        wait -n
+        hdfs namenode & nn=$$!
+        hdfs datanode & dn=$$!
+        while kill -0 $$nn 2>/dev/null && kill -0 $$dn 2>/dev/null; do sleep 5; done
         exit 1
     volumes:
       - nn:/hadoop/nn
