@@ -7,11 +7,12 @@ import {
   pathFromSiloToServer,
   type PlacedNode,
 } from '@/lib/topology'
-import { deriveStorageUnits, type StorageUnit } from '@/lib/storage'
+import { deriveStorageUnits, formatStorageConfig, type StorageUnit } from '@/lib/storage'
 import { useDataStore, type SiloDataFields } from '@/store/useDataStore'
 import type { DisplayNode } from '@/lib/displayNodes'
 import { useSimulationStore } from '@/store/useSimulationStore'
-import type { NodeStatus, PacketDirection } from '@/types/simulation'
+import { useSiloStore } from '@/store/useSiloStore'
+import type { NodeStatus, PacketDirection, Silo } from '@/types/simulation'
 
 interface TopologySVGProps {
   /** 미지정 시 시뮬레이션 store 노드를 사용한다 */
@@ -46,6 +47,8 @@ export function TopologySVG({ nodes: nodesOverride }: TopologySVGProps = {}) {
   const nodes = nodesOverride ?? storeNodes
   const direction = useSimulationStore((s) => s.packetDirection)
   const dataBySilo = useDataStore((s) => s.dataBySilo)
+  const silos = useSiloStore((s) => s.silos)
+  const storageConfigOf = (id: number) => silos.find((silo) => silo.id === id)?.storage
 
   const layout = useMemo(() => computeLayout(nodes), [nodes])
   const parentById = useMemo(
@@ -257,6 +260,7 @@ export function TopologySVG({ nodes: nodesOverride }: TopologySVGProps = {}) {
               radius={TOPOLOGY.siloRadius}
               active={activeIds.has(root.node.id)}
               storage={dataBySilo[root.node.id]}
+              storageConfig={storageConfigOf(root.node.id)}
               childCount={layout.children.filter((c) => c.node.parentId === root.node.id).length}
             />
           ))}
@@ -270,6 +274,7 @@ export function TopologySVG({ nodes: nodesOverride }: TopologySVGProps = {}) {
               radius={TOPOLOGY.childRadius}
               active={activeIds.has(child.node.id)}
               storage={dataBySilo[child.node.id]}
+              storageConfig={storageConfigOf(child.node.id)}
               childCount={0}
               isChild
             />
@@ -288,6 +293,8 @@ interface SiloNodeProps {
   active: boolean
   /** 해당 노드의 저장소 현황. 미등록 노드면 undefined */
   storage?: SiloDataFields
+  /** 사일로 안 저장소의 실제 구성 값 (없으면 툴팁에 '-') */
+  storageConfig?: Silo['storage']
   /** 0보다 크면 로컬 집계자 뱃지를 표시한다 */
   childCount: number
   isChild?: boolean
@@ -298,6 +305,7 @@ function SiloNode({
   radius,
   active,
   storage,
+  storageConfig,
   childCount,
   isChild = false,
 }: SiloNodeProps) {
@@ -337,6 +345,7 @@ function SiloNode({
           scale={scale}
           units={storageUnits}
           nodeName={node.name}
+          configLine={formatStorageConfig(storageConfig)}
         />
       )}
     </g>
@@ -352,6 +361,8 @@ interface StorageTierProps {
   /** 이 노드에 매달릴 저장소들 */
   units: StorageUnit[]
   nodeName: string
+  /** 저장소 구성 값 한 줄 (데이터노드·디스크·블록) */
+  configLine: string
 }
 
 /**
@@ -360,7 +371,7 @@ interface StorageTierProps {
  * 채워진 칸이 정제 완료분이라 어느 저장소까지 학습에 쓸 수 있는지 바로 읽힌다.
  * (DB 원통 대신 사각형인 이유: 사일로 저장소는 관계형 DB가 아니라 분산 파일 시스템이다)
  */
-function StorageTier({ topY, linkFromY, scale, units, nodeName }: StorageTierProps) {
+function StorageTier({ topY, linkFromY, scale, units, nodeName, configLine }: StorageTierProps) {
   const s = TOPOLOGY.storage
   const unitW = s.unitWidth * scale
   const unitH = s.unitHeight * scale
@@ -383,7 +394,7 @@ function StorageTier({ topY, linkFromY, scale, units, nodeName }: StorageTierPro
         return (
           <g key={unit.index} className="storage-unit">
             <title>
-              {`${nodeName} 저장소 ${unit.index} · HDFS\n레코드 ${unit.records.toLocaleString()}건 · 샤드 ${unit.shardCount}개 (정제 ${unit.cleansedShards}개)`}
+              {`${nodeName} 저장소 ${unit.index} · HDFS\n${configLine}\n레코드 ${unit.records.toLocaleString()}건 · 샤드 ${unit.shardCount}개 (정제 ${unit.cleansedShards}개)`}
             </title>
             {/* 노드 ↔ 저장소 연결선 — HFL 점선과 구분되도록 가는 실선.
                 노드명 글자에 가리지 않게 라벨 아래에서 시작한다. */}

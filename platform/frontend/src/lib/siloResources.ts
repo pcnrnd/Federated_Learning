@@ -70,6 +70,7 @@ export function mapRegisteredSilos(
       cpuCores: sample?.measurement_scope?.cpu_cores ? sample.cpu_cores : null,
       memUsedBytes: sample?.measurement_scope?.mem_used_bytes ? sample.mem_used_bytes : null,
       capabilities: sample?.capabilities,
+      storage: sample?.storage ?? null,
       resourceGate: sample?.availability ?? (limit ? 'unknown' : 'unmonitored'),
       gpuThreshold: limit?.gpu_pct_max ?? null,
     }, now)

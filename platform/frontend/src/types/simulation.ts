@@ -290,6 +290,8 @@ export interface Silo {
   capabilities?: Record<string, boolean>
   resourceGate?: 'unknown' | 'unmonitored' | 'available' | 'over_budget'
   gpuThreshold?: number | null
+  /** 사일로 안 저장소의 실제 구성 값. 재지 못했으면 null */
+  storage?: { datanodes: number | null; disks: number | null; blocks: number | null } | null
 }
 
 // --- 6.4 사일로 데이터 정제 · 샤딩 ---

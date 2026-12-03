@@ -309,7 +309,12 @@ def _jmx_bean(base: str, name: str) -> dict:
 
 
 def sample_storage() -> dict | None:
-    """사일로 안 HDFS의 실제 구성 값(데이터노드·디스크·블록 수). 하나도 못 재면 None."""
+    """사일로 안 HDFS의 실제 구성 값(데이터노드·디스크·블록 수). 하나도 못 재면 None.
+
+    HDFS를 켜는 스위치(FED_HDFS_AUTOSTART=1)가 없으면 묻지 않는다 — 없는 포트를 매 주기 두드리지 않게.
+    """
+    if os.environ.get("FED_HDFS_AUTOSTART") != "1":
+        return None
     state = _jmx_bean(HDFS_NAMENODE_JMX, "Hadoop:service=NameNode,name=FSNamesystemState")
     fs = _jmx_bean(HDFS_NAMENODE_JMX, "Hadoop:service=NameNode,name=FSNamesystem")
     info = _jmx_bean(HDFS_DATANODE_JMX, "Hadoop:service=DataNode,name=DataNodeInfo")
@@ -346,6 +351,7 @@ def run_monitor(args: argparse.Namespace) -> None:
     while True:
         resources = sample_resources()
         cpu, mem, disk = resources["cpu_pct"], resources["mem_pct"], resources["disk_pct"]
+        storage = sample_storage()
         try:
             try:
                 config = client.get_silo()
@@ -361,6 +367,7 @@ def run_monitor(args: argparse.Namespace) -> None:
                 mem_used_bytes=resources.get("mem_used_bytes"),
                 mem_limit_bytes=resources.get("mem_limit_bytes"),
                 capabilities=resources.get("capabilities"),
+                storage=storage,
             )
         except Exception as exc:  # noqa: BLE001 — 분류 후 영구 오류는 그대로 다시 던진다
             if not _is_transient(exc):

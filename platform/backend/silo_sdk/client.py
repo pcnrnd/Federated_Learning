@@ -279,8 +279,9 @@ class SiloClient:
         mem_used_bytes: int | None = None,
         mem_limit_bytes: int | None = None,
         capabilities: dict[str, bool] | None = None,
+        storage: dict[str, int | None] | None = None,
     ) -> dict[str, Any]:
-        """리소스 사용률 스냅샷을 push (0~100 백분율)"""
+        """리소스 사용률 스냅샷을 push (0~100 백분율). storage는 저장소 구성 값(선택)"""
         payload: dict[str, Any] = {
             "silo_id": self.silo_id,
             "cpu_pct": float(cpu_pct) if cpu_pct is not None else None,
@@ -297,6 +298,8 @@ class SiloClient:
             payload["gpu_pct"] = float(gpu_pct)
         if disk_pct is not None:
             payload["disk_pct"] = float(disk_pct)
+        if storage is not None:
+            payload["storage"] = storage
         return self._request("POST", "/api/resources/samples", payload)
 
     def get_silo(self) -> dict[str, Any]:

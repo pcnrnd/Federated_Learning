@@ -97,6 +97,7 @@ E2E 드라이버(`scripts/e2e_phase1.py`·`e2e_phase2.py`)도 마운트된 워�
 | 메모리 상한 | 512m (NameNode `-Xmx160m`, DataNode `-Xmx112m`, SerialGC) |
 | 주소 | 사일로 안 127.0.0.1만: RPC `8020`, WebHDFS `http://127.0.0.1:9870/webhdfs/v1`, DataNode `9864`·`9866`·`9867`. 호스트 포트 없음 |
 | 켜는 스위치 | 사일로 환경 `FED_HDFS_AUTOSTART=1`일 때만 entrypoint가 기동한다(기본 0). 뜨지 않아도 수집기·정제·학습 워커는 그대로 기동 |
+| 화면 구성 값 | 같은 스위치가 켜진 사일로의 수집기가 데이터노드·디스크·블록 수를 자원 샘플 `storage`로 보낸다. 재지 못한 값은 화면에 '-' |
 
 켜기 (사일로 1곳씩, silo-1 예):
 
