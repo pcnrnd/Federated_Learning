@@ -104,7 +104,8 @@ def test_entrypoint_cleaning_branch_runs_one_worker(tmp_path, value, started):
     log = tmp_path / "started.log"
     text = _entrypoint(1)
     block = text[text.index(START):text.index(END)]
-    block = block.replace(WORKER, worker.as_posix()).replace("/tmp/", f"{tmp_path.as_posix()}/")
+    # /tmp/를 먼저 바꾼다: 리눅스 tmp_path는 /tmp/ 아래라 순서가 거꾸로면 worker 경로가 깨진다
+    block = block.replace("/tmp/", f"{tmp_path.as_posix()}/").replace(WORKER, worker.as_posix())
     script = tmp_path / "cleaning.sh"
     script.write_bytes(("true() { n=$((${n:-0}+1)); [ \"$n\" -le 1 ]; }\n"  # while true를 한 번만
                         "sleep() { :; }\n"
