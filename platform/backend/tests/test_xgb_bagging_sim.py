@@ -55,7 +55,14 @@ def test_full_run_checks_baseline(tmp_path):
 
 
 def test_judge_flags_missing_contributor_and_gaps():
-    history = [{"contributors": 5, "margin_gap": 0.0}, {"contributors": 6, "margin_gap": 2e-6}]
+    history = [{"contributors": 5, "margin_gap": 0.0, "mlogloss": 1.0},
+               {"contributors": 6, "margin_gap": 2e-6, "mlogloss": 1.1}]
     checks = sim.judge(history, trees=96, reopen=0.0, baseline=0.6579, rounds=2, full_run=True)
     assert checks == {"all_silos_every_round": False, "margin_gap_le_1e-6": False, "tree_count": True,
-                      "reopen_gap_le_1e-6": True, "baseline_matches_0.6579": True}
+                      "reopen_gap_le_1e-6": True, "mlogloss_last_lt_first": False,
+                      "baseline_matches_0.6579": True}
+
+
+def test_silo_learning_rate_divided_by_participants():
+    assert sim.silo_params(6)["eta"] == pytest.approx(0.05)
+    assert sim.PARAMS["eta"] == 0.3

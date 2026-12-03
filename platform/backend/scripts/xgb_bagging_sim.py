@@ -3,11 +3,14 @@
 dts 모의 기록(xgb-student-health-20261203)과 같은 원시 CSV·전처리·층화 8:2(시드 42)를 쓰고,
 연합 방식만 순환에서 배깅으로 바꾼다: 라운드마다 6곳이 같은 전역 모델에서 동시에 출발해
 나무를 더하고, silo_sdk.xgb_bagging으로 새 나무를 silo_id 순서로 이어 붙인다.
+새 나무를 그대로 더하므로 사일로 학습률은 설정 eta ÷ 그 라운드 참여 사일로 수다(나무 합이 평균 한 걸음,
+pm 판단 12-04). 설정 기록값 eta는 0.3 그대로 둔다.
 
 합격 기준(모두 맞아야 종료 코드 0):
   - 라운드마다 6곳 모두 기여(사일로당 부스팅 2회 = 나무 8개), margin 검산 차 ≤ 1e-6
   - 끝 모델 나무 수 = 라운드 × 6 × 2 × 4(10라운드 480개)
   - 저장한 model.json을 xgboost 3.2.0으로 다시 열어 예측 차 ≤ 1e-6
+  - 마지막 라운드 시험 mlogloss가 1라운드보다 낮음
   - 전체 실행이면 최빈 기준이 모의 기록 0.6579와 같음(--sample-per-silo 실행은 형식 확인만, 이 기준은 건너뜀)
 
 실행(backend 폴더에서): python -m scripts.xgb_bagging_sim --csv <원시 CSV> --out <폴더>
@@ -66,13 +69,18 @@ def load_silos(csv_path: Path, sample_per_silo: int | None) -> dict:
     return silos
 
 
-def local_update(model: bytes, dtrain) -> bytes:
+def silo_params(participants: int) -> dict:
+    """사일로 학습 설정: 학습률만 참여 사일로 수로 나눈다."""
+    return {**PARAMS, "eta": PARAMS["eta"] / participants}
+
+
+def local_update(model: bytes, dtrain, participants: int) -> bytes:
     """사일로: 전역 모델에서 출발해 나무를 더하고 모델 전체를 돌려준다."""
     import xgboost as xgb
 
     start = xgb.Booster()
     start.load_model(bytearray(model))
-    return bytes(xgb.train(PARAMS, dtrain, num_boost_round=TREES_PER_SILO, xgb_model=start).save_raw("json"))
+    return bytes(xgb.train(silo_params(participants), dtrain, num_boost_round=TREES_PER_SILO, xgb_model=start).save_raw("json"))
 
 
 def evaluate(model: bytes, test_x, test_y) -> dict:
@@ -97,12 +105,13 @@ def run_rounds(silos: dict, rounds: int, test_x, test_y) -> tuple[bytes, list[di
     history = []
     for rnd in range(1, rounds + 1):
         before = xgb_bagging.tree_count(model)
-        updates = [(silo_id, local_update(model, silo["train"])) for silo_id, silo in silos.items()]
+        updates = [(silo_id, local_update(model, silo["train"], len(silos))) for silo_id, silo in silos.items()]
         added = {silo_id: xgb_bagging.tree_count(raw) - before for silo_id, raw in updates}
         merged = xgb_bagging.append_silo_trees(model, updates)
         gap = xgb_bagging.margin_gap(model, updates, merged, test_x)
         model = merged
         row = {"round": rnd, "trees": xgb_bagging.tree_count(model), "margin_gap": gap,
+               "silo_eta": silo_params(len(silos))["eta"],
                "contributors": sum(1 for n in added.values() if n == TREES_PER_SILO * PARAMS["num_class"]),
                **evaluate(model, test_x, test_y)}
         history.append(row)
@@ -131,6 +140,7 @@ def judge(history: list[dict], trees: int, reopen: float, baseline: float, round
         "margin_gap_le_1e-6": all(r["margin_gap"] <= TOLERANCE for r in history),
         "tree_count": trees == rounds * silos * per_silo,
         "reopen_gap_le_1e-6": reopen <= TOLERANCE,
+        "mlogloss_last_lt_first": len(history) > 1 and history[-1]["mlogloss"] < history[0]["mlogloss"],
     }
     if full_run:
         checks["baseline_matches_0.6579"] = round(baseline, 4) == EXPECTED_BASELINE
