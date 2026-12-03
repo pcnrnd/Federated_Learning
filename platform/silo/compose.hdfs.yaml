@@ -16,7 +16,7 @@ services:
     user: "0:0" # named volume 디렉터리가 root 소유로 만들어진다
     network_mode: host
     mem_limit: 512m
-    restart: on-failure:3 # 사일로 재기동 때는 entrypoint 의 FED_HDFS_AUTOSTART 만 다시 띄운다
+    restart: on-failure:3 # 죽으면 3번까지 다시 띄운다. 사일로 기동 때 켜는 스위치는 FED_HDFS_AUTOSTART
     environment:
       CORE-SITE.XML_fs.defaultFS: hdfs://127.0.0.1:8020
       HDFS-SITE.XML_dfs.replication: "1"
