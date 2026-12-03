@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Callable
 
-from . import synthetic
+from . import hdfs, synthetic
 from .cleaning import apply_recipe
 from .integration import load_sources, schema_fingerprint
 
@@ -82,6 +82,7 @@ def execute(data_dir: str, silo_id: str, job: dict, shard: dict, recipe: dict,
         "recipe_name": job.get("recipe_name"), "recipe_version": job.get("recipe_version")}
     (destination / "recipe.json").write_bytes(encoded(recipe))
     (destination / "rows.json").write_bytes(output)
+    hdfs.store(destination, output, manifest["output_hash"])  # FED_HDFS_URL 있을 때만, 다시 읽어 대조
     temporary = destination / "manifest.pending"
     temporary.write_bytes(encoded(manifest))
     os.replace(temporary, manifest_path)  # 성공 marker는 전체 출력 저장 뒤 원자적으로 보인다.
