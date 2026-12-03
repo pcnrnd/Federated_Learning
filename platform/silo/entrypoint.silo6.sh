@@ -145,7 +145,7 @@ if [ "${FED_MONITOR_AUTOSTART:-0}" = "1" ] && [ -n "$FED_CENTRAL" ] && [ -n "$FE
 fi
 
 # 정제 전달은 하나만 띄운다(같은 몫을 두 경로가 점유하지 않게): rest면 중앙 HTTP 반복(clean-loop),
-# flower(기본)면 SuperNode 전달 폴더(clean-flower). 중앙 FED_CLEANING_TRANSPORT와 같은 값을 쓴다.
+# flower(기본)면 SuperNode 전달 폴더 처리(아래 Flower 정제). 중앙 FED_CLEANING_TRANSPORT와 같은 값을 쓴다.
 FED_CLEANING_TRANSPORT="${FED_CLEANING_TRANSPORT:-flower}"
 case "$FED_CLEANING_TRANSPORT" in
     rest|flower) ;;
