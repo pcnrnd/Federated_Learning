@@ -55,8 +55,6 @@ export function PackagingCard({ model, pkg }: PackagingCardProps) {
           <dd className="mono">{pkg?.builtAt ?? '—'}</dd>
         </div>
       </dl>
-      {pkg?.imageDigest && <p className="mono">이미지 digest: {pkg.imageDigest}</p>}
-      {pkg?.weightsChecksum && <p className="mono">가중치 checksum: {pkg.weightsChecksum}</p>}
       {pkg?.error && <p role="alert">{pkg.error}</p>}
 
       <div className="control-group">

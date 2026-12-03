@@ -16,6 +16,7 @@ import type {
 } from '@/api/client'
 import type { SiloDataFields } from '@/store/useDataStore'
 import { registeredSiloNumber } from '@/lib/siloResources'
+import { SHARD_STATUS_LABEL } from '@/lib/screenLabels'
 import type {
   Algorithm,
   ChartPoint,
@@ -193,7 +194,7 @@ export function mapCleaningJobs(jobs: readonly CleaningJobApi[]): LiveCleaningMa
       dependsOn: j.depends_on ?? [], occurrence: j.occurrence ?? 1, generation: j.generation ?? 0,
       progress: Math.floor(j.shards.reduce((sum, shard) => sum + (shard.status === 'completed' ? 100
         : Math.min(99, 100 * (shard.processed_units ?? 0) / Math.max(1, shard.total_units ?? 0))), 0) / Math.max(1, j.shards.length)),
-      attempts: j.shards.map((s) => `${s.silo_id}: ${s.attempt ?? 0}회 (${s.stage ?? s.status})`).join(' · '),
+      attempts: j.shards.map((s) => `${s.silo_id}: ${s.attempt ?? 0}회 (${SHARD_STATUS_LABEL[s.status] ?? '진행 확인 중'})`).join(' · '),
       errors: j.shards.filter((s) => s.error).map((s) => `${s.silo_id}: ${s.error}`), events: j.events ?? [],
     })),
   }
@@ -323,7 +324,8 @@ export function mapParticipation(payload: ParticipationPayload): ParticipationGr
     const statuses = rows.map((row) => row.cells[c].status)
     return {
       roundId: meta?.round_id ?? label,
-      label,
+      // 서버 열 이름은 라운드 ID 앞 8자라 화면에는 시작 시각(MM-DD HH:mm)을 쓴다(D57)
+      label: meta?.created_at ? shortLocalTime(meta.created_at) : `${c + 1}번째`,
       status: meta?.status ?? null,
       createdAt: meta?.created_at ?? '',
       participated: statuses.filter((s) => s === 'contributed' || s === 'via_aggregator').length,
@@ -336,6 +338,14 @@ export function mapParticipation(payload: ParticipationPayload): ParticipationGr
 export interface BarChartInput {
   labels: string[]
   values: number[]
+}
+
+/** ISO 시각 → 이 브라우저 시간대의 'MM-DD HH:mm' */
+export function shortLocalTime(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso.slice(5, 16).replace('T', ' ')
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
 export function mapSiloBar(payload: SiloBarPayload): BarChartInput {

@@ -7,6 +7,7 @@ import {
   resolveUiDataMode,
   UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
+import { roundName, roundNumbers } from '@/lib/screenLabels'
 import { MODEL_PROJECTS, useModelStore } from '@/store/useModelStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
 import type { Algorithm } from '@/types/simulation'
@@ -198,7 +199,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               onChange={(event) => patchLive({ mode: event.target.value as 'training' | 'artifact' })}
             >
               <option value="training">완료된 실제 학습 결과</option>
-              <option value="artifact">저장된 ridge artifact</option>
+              <option value="artifact">저장된 학습 결과 파일</option>
             </select>
           </div>
           <div className="control-group">
@@ -212,7 +213,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               <option value="">실제 결과를 선택하세요</option>
               {results.map((round) => (
                 <option key={round.round_id} value={round.round_id}>
-                  {round.round_id} · {round.result?.result_id}
+                  {roundName(round, roundNumbers(results))}
                 </option>
               ))}
             </select>

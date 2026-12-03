@@ -15,6 +15,7 @@ import {
   modelKey,
   parseModelKey,
   siloIdToNumber,
+  shortLocalTime,
 } from '@/api/mappers'
 import type {
   ParticipationPayload,
@@ -414,7 +415,7 @@ describe('mapParticipation', () => {
 
     expect(first).toEqual({
       roundId: '3f2a9c1e-0000',
-      label: '3f2a9c1e',
+      label: shortLocalTime('2026-10-06T03:29:13+00:00'), // 라운드 ID 조각 대신 시작 시각
       status: 'completed',
       createdAt: '2026-10-06T03:29:13+00:00',
       participated: 3,

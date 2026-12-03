@@ -474,6 +474,11 @@ export function loadStepCatalog(force = false): Promise<StepCatalogEntry[]> {
   return stepRequest
 }
 
+/** 이미 받아 둔 단계 설명표. 없으면 빈 목록이다(첫 그리기에서 단계 코드 대신 한글 이름을 바로 쓰려고). */
+export function cachedStepCatalog(): StepCatalogEntry[] {
+  return stepCache ?? []
+}
+
 /** 한 규칙의 버전 목록을 서버에서 다시 읽는다. */
 export async function fetchRecipeVersions(name: string): Promise<RecipeRecord[]> {
   const rows = await listCleaningRecipeVersions(name)

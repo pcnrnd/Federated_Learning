@@ -12,6 +12,7 @@ import {
   resolveUiDataMode,
   UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
+import { CLEANING_STATUS_LABEL } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
 import { useSiloStore } from '@/store/useSiloStore'
@@ -112,7 +113,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
             className="model-input"
             value={demoEditable ? name : liveDraft.job_id}
             disabled={mode === 'unconfigured'}
-            placeholder={demoEditable ? '예: 이상치 제거 (Outlier)' : '작업 ID'}
+            placeholder={demoEditable ? '예: 이상치 제거 (Outlier)' : '작업 이름'}
             onChange={(e) =>
               demoEditable ? setName(e.target.value) : patchLiveDraft({ job_id: e.target.value })
             }
@@ -251,7 +252,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
               <option value="">작업 선택</option>
               {cleaning.map((job) => (
                 <option key={job.jobId} value={job.jobId}>
-                  {job.jobId} · {job.status}
+                  {job.jobId} · {CLEANING_STATUS_LABEL[job.status]}
                 </option>
               ))}
             </select>

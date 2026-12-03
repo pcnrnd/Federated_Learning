@@ -218,7 +218,7 @@ function BarCard({ snapshot, mode, onModeChange, resource, onResourceChange, unc
       {!isSamples && (
         <FilterGroup label="자원 선택" options={RESOURCE_METRICS} value={resource} onChange={onResourceChange} />
       )}
-      {isSamples && roundBar && <span className="viz-caption">라운드 {roundBar.roundId.slice(0, 8)}</span>}
+      {isSamples && roundBar && <span className="viz-caption">최근 완료 라운드</span>}
     </>
   )
   const emptyText = input?.labels.length

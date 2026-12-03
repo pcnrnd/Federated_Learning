@@ -2,14 +2,14 @@
  * recipe-name·recipe-version은 글자 칸이 아니라 등록된 규칙 목록에서 고른다.
  */
 export const CLEANING_FORM_FIELDS = [
-  ["job_id", "작업 ID", "text"],
+  ["job_id", "작업 이름", "text"],
   ["recipe_name", "규칙 이름", "recipe-name"],
   ["recipe_version", "규칙 버전", "recipe-version"],
   ["dataset_label", "로컬 데이터셋", "text"],
   ["scheduled_at", "최초 실행 시각 (빈 값: 즉시)", "datetime-local"],
   ["interval_seconds", "반복 주기 (초, 빈 값: 1회)", "number"],
   ["max_occurrences", "최대 회차 (빈 값: 계속)", "number"],
-  ["depends_on", "선행 정제 ID (쉼표로 구분)", "text"],
+  ["depends_on", "선행 정제 작업 이름 (쉼표로 구분)", "text"],
   ["max_attempts", "최대 시도 수", "number"],
   ["retry_backoff_seconds", "재시도 대기 (초)", "number"],
   ["timeout_seconds", "시도 시간 한도 (초)", "number"],

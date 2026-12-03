@@ -53,13 +53,14 @@ describe('학습 모델 선택', () => {
     }
   })
 
-  test('XGBoost 결과는 나무 수와 모델 sha256을 보인다', () => {
+  test('XGBoost 결과는 나무 수만 보이고 결과 ID·모델 sha256은 화면에 두지 않는다', () => {
     const round: TrainingRoundSummary = { round_id: 'r', status: 'completed', contributors: [], total_samples: 60,
       result: { result_id: 'result-x', checksum: 'abc', parameters: [], parameter_dim: 48, total_samples: 60,
         format: 'xgb-bagging-v1', features: ['grade'], target: 'obesity', model_sha256: 'abc' } }
     const html = renderToStaticMarkup(<LiveRoundResult round={round} />)
     expect(html).toContain('나무 48개')
-    expect(html).toContain('result-x')
+    expect(html).not.toContain('result-x')
+    expect(html).not.toContain('abc')
     expect(visibleText(html)).not.toMatch(INTERNAL)
   })
 })

@@ -1,8 +1,7 @@
 import { CleaningFields } from '@/components/recipes/CleaningFields'
+import { CLEANING_STATUS_LABEL as STATUS } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
 import { useSiloStore } from '@/store/useSiloStore'
-
-const STATUS = { pending: '대기', running: '실행 중', completed: '완료', partial: '부분 실패', failed: '실패' }
 
 export function LiveCleaningScheduler() {
   const state = useDataStore()
