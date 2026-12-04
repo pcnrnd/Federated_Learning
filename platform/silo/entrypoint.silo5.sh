@@ -144,43 +144,20 @@ if [ "${FED_MONITOR_AUTOSTART:-0}" = "1" ] && [ -n "$FED_CENTRAL" ] && [ -n "$FE
     echo "monitor autostart: $FED_SILO_ID -> $FED_CENTRAL"
 fi
 
-# 정제 전달은 하나만 띄운다(같은 몫을 두 경로가 점유하지 않게): rest면 중앙 HTTP 반복(clean-loop),
-# flower(기본)면 SuperNode 전달 폴더 처리(아래 Flower 정제). 중앙 FED_CLEANING_TRANSPORT와 같은 값을 쓴다.
-FED_CLEANING_TRANSPORT="${FED_CLEANING_TRANSPORT:-flower}"
-case "$FED_CLEANING_TRANSPORT" in
-    rest|flower) ;;
-    *) echo "Warning: FED_CLEANING_TRANSPORT=$FED_CLEANING_TRANSPORT is not rest|flower — cleaning worker not started" >&2 ;;
-esac
-# 저장된 예약·DAG 정제는 각 사일로의 로컬 파일과 결과 스냅샷만 사용한다.
-if [ "${FED_CLEANING_AUTOSTART:-0}" = "1" ] && [ "$FED_CLEANING_TRANSPORT" = "rest" ] \
-    && [ -n "$FED_CENTRAL" ] && [ -n "$FED_SILO_ID" ] \
-    && [ -f /opt/silo_scripts/silo_worker.py ]; then
-    (
-        trap 'kill $! 2>/dev/null; wait $! 2>/dev/null; exit 0' TERM
-        while true; do
-            python3 /opt/silo_scripts/silo_worker.py clean-loop \
-                --central "$FED_CENTRAL" --silo-id "$FED_SILO_ID" \
-                > /tmp/cleaning.log 2>&1 &
-            wait $!
-            sleep 10 & wait $!
-        done
-    ) &
-    CLEANING_PID=$!
-fi
-# Flower 정제(query.clean): SuperNode가 전달 폴더에 둔 요청을 이 사일로에서 정제한다(중앙 주소 없이).
-if [ "${FED_CLEANING_AUTOSTART:-0}" = "1" ] && [ "$FED_CLEANING_TRANSPORT" = "flower" ] \
-    && [ -n "$FED_SILO_ID" ] \
+# Flower 정제(query.clean): SuperNode가 전달 폴더에 둔 요청을 이 사일로에서 정제한다(정제는 중앙 주소 없이).
+# FED_CENTRAL이 있으면 같은 처리기가 분포 수집기도 띄운다(정제 출력의 구간 집계만 보냄).
+if [ "${FED_CLEANING_AUTOSTART:-0}" = "1" ] && [ -n "$FED_SILO_ID" ] \
     && [ -f /opt/silo_scripts/silo_worker.py ]; then
     (
         trap 'kill $! 2>/dev/null; wait $! 2>/dev/null; exit 0' TERM
         while true; do
             python3 /opt/silo_scripts/silo_worker.py clean-flower --silo-id "$FED_SILO_ID" \
-                > /tmp/cleaning-flower.log 2>&1 &
+                ${FED_CENTRAL:+--central "$FED_CENTRAL"} > /tmp/cleaning-flower.log 2>&1 &
             wait $!
             sleep 10 & wait $!
         done
     ) &
-    CLEANING_PID=$!  # 둘 중 하나만 뜨므로 종료 처리는 같은 변수로 한다
+    CLEANING_PID=$!
 fi
 # live 학습 HTTP 수신/실제 optimizer. 원천/own/inbox/outbox는 같은 silo-local volume에 보존.
 if [ "${FED_TRAINING_AUTOSTART:-0}" = "1" ] && [ -n "$FED_CENTRAL" ] && [ -n "$FED_SILO_ID" ] \

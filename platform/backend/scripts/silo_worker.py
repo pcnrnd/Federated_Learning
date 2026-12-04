@@ -1,8 +1,7 @@
 """사일로 컨테이너 안에서 실행되는 E2E 워커 (표준 라이브러리 + silo_sdk 전용).
 
-정제(clean): 레시피 조회 → 샤드 start → 로컬 데이터에 apply_recipe → 카운터 report.
-  레시피에 매핑표(mapping)가 있으면 로컬 원천 파일(--data-dir, 없으면 합성 생성)을,
-  없으면 기존 더미 단일 표를 정제한다.
+정제(clean-flower): SuperNode 전달 폴더의 query.clean 요청을 로컬에서 정제하고 결과 파일을 쓴다.
+  --central을 주면 정제 출력의 분포 구간 집계를 중앙에 보내는 수집기도 함께 돈다.
 학습(train): 사일로별 non-IID 로컬 데이터 생성 → train_ridge 실학습 → 파라미터 기여 push.
   --recipe-name/--recipe-version 을 주면(train·train-loop·train-edge 공통) 로컬 원천 3유형에
   레시피를 적용한 정제 결과로 학습하고, 정제 전후 행 수·학습 RMSE를 기여와 함께 보낸다.
@@ -15,8 +14,7 @@
 원시 데이터는 컨테이너 밖으로 나가지 않는다 — 통계·파라미터·백분율만 push된다.
 
 사용 예 (silo-N 컨테이너 내부, PYTHONPATH=/opt):
-    python3 silo_worker.py clean --central http://fed-backend:8000 --silo-id silo-1 \
-        --job-id job-x --shard-index 0 --recipe-name r --recipe-version 1.0.0
+    python3 silo_worker.py clean-flower --silo-id silo-1 --central http://fed-backend:8000
     python3 silo_worker.py train --central http://fed-backend:8000 --silo-id silo-1 \
         --round-id <round_id>
     python3 silo_worker.py train-edge --central http://fed-backend:8000 --silo-id silo-2 \
@@ -46,7 +44,7 @@ from silo_sdk.resources import sample_resources
 from silo_sdk.alignment import align_rows, hash_ids, load_align_key, order_digest
 from silo_sdk.client import SiloClientError, is_transient_error
 from silo_sdk.edge import combine
-from silo_sdk.integration import load_sources, schema_fingerprint, CleaningError
+from silo_sdk.integration import load_sources
 
 FEATURES = ["x1", "x2", "x3"]
 # 사일로 로컬 원천 파일 위치 (컨테이너 안 — 사일로 밖으로 나가지 않는다)
@@ -120,100 +118,6 @@ def clean_local(
     rows = _dirty_rows(silo_id)
     cleaned, counters = apply_recipe(rows, recipe["steps"])
     return len(rows), cleaned, counters
-
-
-MAX_ERROR_CHARS = 500
-
-
-def _clean_shard(client: SiloClient, args: argparse.Namespace, job_id: str, shard_index: int,
-                 recipe_name: str, recipe_version: str) -> bool:
-    """샤드 1건 정제 → 보고. 시작 뒤 정제가 실패하면 error를 담아 보고하고 False.
-
-    실패를 보고하지 않으면 샤드가 running에 고착돼 잡이 끝나지 않는다. 오류 문구는 예외
-    형식과 메시지(통계·컬럼명)뿐이다 — 원시 행은 담지 않는다.
-    """
-    recipe = client.fetch_cleaning_recipe(recipe_name, recipe_version)
-    claimed = client.start_cleaning_shard(job_id, shard_index)
-    if claimed.get("shards"):
-        from silo_sdk.cleaning_output import execute
-        shard = claimed["shards"][shard_index]
-        try:
-            manifest = execute(getattr(args, "data_dir", DEFAULT_DATA_DIR), args.silo_id,
-                               claimed, shard, recipe)
-            fields = {key: manifest[key] for key in ("rows_in", "rows_out", "step_counters",
-                "schema_fingerprint", "output_id", "output_hash", "source_hash", "recipe_hash")}
-            client.report_cleaning_shard(job_id, shard_index, **fields, attempt_id=shard["attempt_id"])
-            return True
-        except Exception as exc:  # noqa: BLE001
-            client.report_cleaning_shard(job_id, shard_index, rows_in=0, rows_out=0, step_counters={},
-                attempt_id=shard["attempt_id"], retryable=isinstance(exc, (OSError, TimeoutError)),
-                error=(str(exc)[:MAX_ERROR_CHARS] if isinstance(exc, CleaningError)
-                       else f"로컬 정제 실행 실패: {type(exc).__name__}"))
-            return False
-
-    try:
-        rows_in, cleaned, counters = clean_local(
-            args.silo_id, getattr(args, "data_dir", DEFAULT_DATA_DIR), recipe
-        )
-    except Exception as exc:  # noqa: BLE001 — 어떤 실패든 서버에 보고해 샤드를 닫는다
-        error = f"{type(exc).__name__}: {exc}"[:MAX_ERROR_CHARS]
-        client.report_cleaning_shard(job_id, shard_index, rows_in=0, rows_out=0,
-                                     step_counters={}, error=error)
-        print(json.dumps({"silo_id": args.silo_id, "job_id": job_id,
-                          "shard_index": shard_index, "event": "shard_failed",
-                          "error": error}, ensure_ascii=False))
-        return False
-    job = client.report_cleaning_shard(
-        job_id,
-        shard_index,
-        rows_in=rows_in,
-        rows_out=len(cleaned),
-        step_counters=counters,
-        schema_fingerprint=schema_fingerprint(cleaned),
-    )
-    print(
-        json.dumps(
-            {
-                "silo_id": args.silo_id,
-                "job_id": job_id,
-                "shard_index": shard_index,
-                "rows_in": rows_in,
-                "rows_out": len(cleaned),
-                "counters": counters,
-                "job_status": job["status"],
-            },
-            ensure_ascii=False,
-        )
-    )
-    return True
-
-
-def run_clean(args: argparse.Namespace) -> None:
-    """작업 번호를 주면 그 샤드를, 모두 생략하면 내게 배정된 대기 샤드를 차례로 처리한다."""
-    client = SiloClient(args.central, args.silo_id)
-    given = (args.job_id, args.shard_index, args.recipe_name, args.recipe_version)
-    if all(v is not None for v in given):
-        if not _clean_shard(client, args, *given):
-            raise SystemExit("정제 실패 샤드 1건 (오류를 서버에 보고함)")
-        return
-    if any(v is not None for v in given):
-        raise SystemExit(
-            "--job-id·--shard-index·--recipe-name·--recipe-version은 함께 지정하거나 "
-            "모두 생략해야 합니다 (생략 = 배정된 대기 샤드 처리)"
-        )
-    shards = client.list_assigned_shards(status="pending")
-    if not shards:
-        print(json.dumps({"silo_id": args.silo_id, "event": "no_assigned_shards"},
-                         ensure_ascii=False))
-        return
-    failed = [
-        shard["job_id"]
-        for shard in shards
-        if not _clean_shard(client, args, shard["job_id"], int(shard["shard_index"]),
-                            shard["recipe_name"], shard["recipe_version"])
-    ]
-    if failed:
-        raise SystemExit(f"정제 실패 샤드 {len(failed)}건 {failed} (오류를 서버에 보고함)")
 
 
 # ---------- 사일로 간 수직 정렬 ----------
@@ -738,6 +642,18 @@ def run_train_edge(args: argparse.Namespace) -> None:
     )
 
 
+def _start_distribution_collector(args: argparse.Namespace):
+    """분포 수집기를 데몬 스레드로 띄운다 — 정제 출력의 구간 집계만 중앙에 보낸다(원시 행 없음)."""
+    import asyncio
+    import threading
+    from silo_sdk.distribution_runtime import DistributionCollector, run_collector
+    # 종료 때 metadata I/O가 긴 SDK 재시도를 기다리지 않도록 단일 요청 한도를 둔다.
+    collector = DistributionCollector(SiloClient(args.central, args.silo_id, timeout=2, retries=0), args.data_dir)
+    threading.Thread(target=asyncio.run, args=(run_collector(collector, args.poll_interval),),
+                     name="distribution-collector", daemon=True).start()
+    return collector
+
+
 def _add_recipe_args(parser: argparse.ArgumentParser) -> None:
     """정제 → 학습: 지정하면 로컬 원천에 레시피를 적용한 결과로 학습한다 (생략 시 기존 동작)."""
     parser.add_argument("--recipe-name", help="정제 레시피 이름 (--recipe-version과 함께)")
@@ -749,41 +665,22 @@ def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description="사일로 E2E 워커")
     sub = parser.add_subparsers(dest="mode", required=True)
 
-    clean = sub.add_parser("clean", help="정제 샤드 처리")
-    clean.add_argument("--central", required=True)
-    clean.add_argument("--silo-id", required=True)
-    # 넷 다 생략하면 내게 배정된 대기 샤드를 서버에서 찾아 처리한다
-    clean.add_argument("--job-id")
-    clean.add_argument("--shard-index", type=int)
-    clean.add_argument("--recipe-name")
-    clean.add_argument("--recipe-version")
-    clean.add_argument("--data-dir", default=DEFAULT_DATA_DIR, help="로컬 원천 파일 디렉터리")
-    clean.set_defaults(func=run_clean)
-
-    continuous = sub.add_parser("clean-loop", help="실제 예약 정제 지속 pull worker")
-    continuous.add_argument("--central", required=True)
-    continuous.add_argument("--silo-id", required=True)
-    continuous.add_argument("--data-dir", default=DEFAULT_DATA_DIR)
-    continuous.add_argument("--poll-interval", type=float, default=2)
-    continuous.add_argument("--concurrency", type=int, default=2)
-    continuous.add_argument("--max-cycles", type=int, default=0)
-    def run_clean_loop(args):
-        from silo_sdk.cleaning_runtime import run_with_signals
-        # 종료 때 metadata I/O가 긴 SDK 재시도를 기다리지 않도록 단일 요청 한도를 둔다.
-        run_with_signals(SiloClient(args.central, args.silo_id, timeout=2, retries=0), args.data_dir,
-                         args.poll_interval, args.concurrency, args.max_cycles)
-    continuous.set_defaults(func=run_clean_loop)
-
     flower = sub.add_parser("clean-flower", help="Flower 정제 요청(전달 폴더) 처리기")
     flower.add_argument("--silo-id", required=True)
+    flower.add_argument("--central", help="중앙 주소 — 주면 분포 수집기도 함께 띄운다(정제 전달에는 쓰지 않음)")
     flower.add_argument("--data-dir", default=DEFAULT_DATA_DIR)
     flower.add_argument("--inbox", help="전달 폴더 (기본 FED_CLEANING_INBOX 또는 /srv/flower-inbox)")
     flower.add_argument("--poll-interval", type=float, default=2)
     flower.add_argument("--max-cycles", type=int, default=0)
     def run_clean_flower(args):
         from silo_sdk import cleaning_handoff, cleaning_flower_runner
-        cleaning_flower_runner.run_with_signals(args.inbox or cleaning_handoff.inbox_dir(), args.data_dir,
-                                                args.silo_id, args.poll_interval, args.max_cycles)
+        collector = _start_distribution_collector(args) if args.central else None
+        try:
+            cleaning_flower_runner.run_with_signals(args.inbox or cleaning_handoff.inbox_dir(), args.data_dir,
+                                                    args.silo_id, args.poll_interval, args.max_cycles)
+        finally:
+            if collector:
+                collector.stopping.set()
     flower.set_defaults(func=run_clean_flower)
 
     live = sub.add_parser("live-loop", help="보존 정제 출력으로 전역 피드백 ridge/실제 HTTP 계층 학습")

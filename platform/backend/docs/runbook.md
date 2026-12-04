@@ -73,8 +73,8 @@ fed-platform과 동시 운영 시 `FED_PLATFORM_PORT` 또는 dashboard 포트를
 | 수직 정렬 공유 키 | `FED_ALIGN_KEY` — `platform/.env`(권한 600, 저장소 밖)에 두고 사일로에만 전달. 백엔드에는 주지 않는다 |
 
 ```bash
-# 정제 — 작업 번호 없이 내게 배정된 대기 샤드 처리
-docker exec silo-1 python3 /opt/silo_scripts/silo_worker.py clean --central http://fed-backend:8000 --silo-id silo-1
+# 정제는 entrypoint의 clean-flower가 Flower 전달 폴더 요청을 처리한다(FED_CLEANING_AUTOSTART=1). 로그 확인
+docker exec silo-1 tail -n 20 /tmp/cleaning-flower.log
 # 정제 결과로 학습 기여 (레시피 지정)
 docker exec silo-1 python3 /opt/silo_scripts/silo_worker.py train --central http://fed-backend:8000     --silo-id silo-1 --round-id <round_id> --recipe-name silo-hvc --recipe-version 1.0.0
 # 사일로 간 수직 정렬 (컨테이너의 FED_ALIGN_KEY 사용)

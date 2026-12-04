@@ -3,7 +3,8 @@
 통합 플랫폼(main.py) 없이 정제 레시피·정제 잡 API만 기동한다.
 잡 생성은 사일로 그룹 멤버를 샤드로 배정하므로 사일로 그룹 API를 함께 싣는다
 (그룹 멤버 노드는 CONFIG_DIR 의 servers.yaml 에 등록돼 있어야 한다).
-사일로 측은 silo_sdk.cleaning 으로 레시피를 받아 로컬 실행 후 통계만 보고한다.
+정제 실행(몫 시작·회신 반영)은 Flower 전달이라 통합 플랫폼(main.py) 스케줄러가 맡는다.
+이 진입점은 레시피·작업 등록과 조회만 한다.
 
 실행 (platform/backend 에서):
     python cleaning_main.py --host 0.0.0.0 --port 8010
@@ -46,7 +47,6 @@ async def api_key_middleware(request: Request, call_next):
 
 app.include_router(cleaning_recipes.router)
 app.include_router(cleaning_jobs.router)
-app.include_router(cleaning_jobs.shards_router)
 app.include_router(alignment_jobs.router)
 app.include_router(silo_groups.router)
 

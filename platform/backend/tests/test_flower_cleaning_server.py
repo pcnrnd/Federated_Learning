@@ -86,7 +86,6 @@ def world(tmp_path, monkeypatch):
         dataset_label="d", retry_backoff_seconds=0))
     monkeypatch.setenv(flower_engine.ENV_SUPERLINK, "superlink:8000")
     monkeypatch.setenv(flower_engine.ENV_EXCHANGE, str(tmp_path / "exchange"))
-    monkeypatch.delenv(flower_cleaning.ENV_TRANSPORT, raising=False)
     monkeypatch.setattr(flower_engine, "_busy", lambda: False)
     monkeypatch.setattr(flower_engine, "run_status", lambda run_id: ("finished:completed", ""))
     state = SimpleNamespace(grid=None, runs=0, behave=lambda silo, request: completed(request))
@@ -179,22 +178,6 @@ def test_client_error_message_counts_as_no_reply(world):
     flower_cleaning.tick()
 
     assert (_shards()[1].status, _shards()[1].error) == ("retry_wait", "timeout")
-
-
-@pytest.mark.unit
-def test_rest_transport_leaves_cleaning_to_http_path(world, monkeypatch):
-    monkeypatch.setenv(flower_cleaning.ENV_TRANSPORT, "rest")
-
-    assert flower_cleaning.tick() == []
-    assert world.runs == 0 and [s.status for s in _shards()] == ["pending"] * 2
-
-
-@pytest.mark.unit
-def test_unknown_transport_is_an_error(world, monkeypatch):
-    monkeypatch.setenv(flower_cleaning.ENV_TRANSPORT, "http")
-
-    with pytest.raises(ValueError):
-        flower_cleaning.tick()
 
 
 @pytest.mark.unit

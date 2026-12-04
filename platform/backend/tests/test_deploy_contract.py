@@ -147,6 +147,5 @@ def test_silo_and_supernode_share_one_cleaning_inbox_per_silo(services):
         assert len(inbox) == 1 and inbox[0]["read_only"] is False
         volume = flower["volumes"][inbox[0]["source"]]
         assert volume == {"external": True, "name": f"silo-{n}-flower-inbox"}, silo
-    assert services["backend"]["environment"][
-        "FED_CLEANING_TRANSPORT"] == "${FED_CLEANING_TRANSPORT:-flower}"
+    assert "FED_CLEANING_TRANSPORT" not in services["backend"]["environment"]  # 전달은 Flower 하나
     assert INBOX_ENV not in services["backend"]["environment"]  # 중앙은 전달 폴더를 보지 않는다

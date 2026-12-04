@@ -12,7 +12,9 @@ from models.cleaning_schemas import (
     ShardReport,
 )
 from models.federated_schemas import SiloGroupRequest
+from config import cleaning_manager
 from services import (
+    cleaning_execution,
     cleaning_job_service,
     cleaning_recipe_service,
     silo_group_service,
@@ -77,6 +79,15 @@ def _report(silo_id: str, shard: int, rows_in: int, rows_out: int) -> ShardRepor
     )
 
 
+def _accept(report: ShardReport):
+    """Flower 경로처럼 몫을 시작해 받은 attempt로 보고한다(시작 안 한 몫이면 먼저 시작)."""
+    shard = cleaning_job_service.get_job(report.job_id).shards[report.shard_index]
+    if shard.status != "running":
+        shard = cleaning_execution.start(report.job_id, report.shard_index, report.silo_id).shards[
+            report.shard_index]
+    return cleaning_execution.report(report.model_copy(update={"attempt_id": shard.attempt_id}))
+
+
 @pytest.mark.unit
 def test_create_job_assigns_one_shard_per_member():
     _create_job()
@@ -107,7 +118,7 @@ def test_create_job_requires_existing_recipe():
 def test_start_shard_only_by_assigned_silo():
     _create_job()
     with pytest.raises(HTTPException) as exc:
-        cleaning_job_service.start_shard("j1", 0, "silo-2")  # 잘못된 사일로
+        cleaning_execution.start("j1", 0, "silo-2")  # 잘못된 사일로
     assert exc.value.status_code == 403
 
 
@@ -115,7 +126,7 @@ def test_start_shard_only_by_assigned_silo():
 def test_report_rejects_rows_out_greater_than_in():
     _create_job()
     with pytest.raises(HTTPException) as exc:
-        cleaning_job_service.report_shard(
+        _accept(
             ShardReport(
                 job_id="j1",
                 shard_index=0,
@@ -130,12 +141,50 @@ def test_report_rejects_rows_out_greater_than_in():
 
 
 @pytest.mark.unit
+def test_report_without_current_attempt_is_rejected():
+    _create_job()
+    cleaning_execution.start("j1", 0, "silo-1")
+    for token in (None, "other"):
+        with pytest.raises(HTTPException) as exc:
+            cleaning_execution.report(_report("silo-1", 0, 10, 8).model_copy(update={"attempt_id": token}))
+        assert exc.value.status_code == 409
+
+
+@pytest.mark.unit
+def test_unchanged_ledger_is_not_reparsed(monkeypatch):
+    _create_job()
+    parses = []
+    original = cleaning_job_service.load_jobs
+    monkeypatch.setattr(cleaning_job_service, "load_jobs", lambda: parses.append(1) or original())
+    cleaning_job_service.list_jobs()
+    cleaning_job_service.list_jobs()
+    cleaning_job_service.get_job("j1")
+    assert len(parses) <= 1
+    cleaning_execution.start("j1", 0, "silo-1")  # 쓰기 뒤에는 새 내용을 읽는다.
+    assert cleaning_job_service.get_job("j1").shards[0].status == "running"
+    raw = cleaning_manager.JOBS_FILE.read_text(encoding="utf-8")
+    cleaning_manager.JOBS_FILE.write_text(raw.replace("status: running", "status: pending"),
+                                         encoding="utf-8")  # 외부 교체도 감지한다.
+    assert cleaning_job_service.get_job("j1").shards[0].status == "pending"
+
+    def broken_save(_data):
+        raise OSError("disk full")
+    monkeypatch.setattr(cleaning_job_service, "save_jobs", broken_save)
+    changed = cleaning_job_service.get_job("j1").model_copy(update={"status": "failed"})
+    try:
+        cleaning_job_service._save(changed)
+    except OSError:
+        pass
+    assert cleaning_job_service.get_job("j1").status == "pending"  # 실패한 쓰기가 캐시를 오염시키지 않는다.
+
+
+@pytest.mark.unit
 def test_full_job_completes_after_all_shards_report():
     _create_job()
-    cleaning_job_service.start_shard("j1", 0, "silo-1")
-    cleaning_job_service.start_shard("j1", 1, "silo-2")
-    cleaning_job_service.report_shard(_report("silo-1", 0, 1000, 950))
-    final = cleaning_job_service.report_shard(_report("silo-2", 1, 800, 700))
+    cleaning_execution.start("j1", 0, "silo-1")
+    cleaning_execution.start("j1", 1, "silo-2")
+    _accept(_report("silo-1", 0, 1000, 950))
+    final = _accept(_report("silo-2", 1, 800, 700))
 
     assert final.status == "completed"
     assert final.total_rows_in == 1800
@@ -146,13 +195,13 @@ def test_full_job_completes_after_all_shards_report():
 @pytest.mark.unit
 def test_partial_status_when_one_shard_fails():
     _create_job()
-    cleaning_job_service.start_shard("j1", 0, "silo-1")
-    cleaning_job_service.start_shard("j1", 1, "silo-2")
-    cleaning_job_service.report_shard(_report("silo-1", 0, 100, 90))
+    cleaning_execution.start("j1", 0, "silo-1")
+    cleaning_execution.start("j1", 1, "silo-2")
+    _accept(_report("silo-1", 0, 100, 90))
     failed_report = _report("silo-2", 1, 100, 100).model_copy(
         update={"error": "disk full"}
     )
-    final = cleaning_job_service.report_shard(failed_report)
+    final = _accept(failed_report)
 
     assert final.status == "partial"
     assert final.shards[1].status == "failed"
@@ -173,7 +222,7 @@ def _fp_report(silo_id: str, shard: int, fingerprint: str | None) -> ShardReport
 @pytest.mark.unit
 def test_report_stores_schema_fingerprint():
     _create_job()
-    job = cleaning_job_service.report_shard(_fp_report("silo-1", 0, FP_A))
+    job = _accept(_fp_report("silo-1", 0, FP_A))
 
     assert job.shards[0].schema_fingerprint == FP_A
 
@@ -189,13 +238,13 @@ def test_schema_fingerprint_must_be_sha256_hex():
 @pytest.mark.unit
 def test_schema_consistency_matches_identical_fingerprints():
     _create_job()
-    cleaning_job_service.report_shard(_fp_report("silo-1", 0, FP_A))
+    _accept(_fp_report("silo-1", 0, FP_A))
 
     waiting = cleaning_job_service.schema_consistency("j1")
     assert waiting.consistent is None
     assert waiting.missing == ["silo-2"]
 
-    cleaning_job_service.report_shard(_fp_report("silo-2", 1, FP_A))
+    _accept(_fp_report("silo-2", 1, FP_A))
     result = cleaning_job_service.schema_consistency("j1")
 
     assert result.consistent is True
@@ -206,8 +255,8 @@ def test_schema_consistency_matches_identical_fingerprints():
 @pytest.mark.unit
 def test_schema_consistency_flags_mismatch():
     _create_job()
-    cleaning_job_service.report_shard(_fp_report("silo-1", 0, FP_A))
-    cleaning_job_service.report_shard(_fp_report("silo-2", 1, FP_B))
+    _accept(_fp_report("silo-1", 0, FP_A))
+    _accept(_fp_report("silo-2", 1, FP_B))
 
     result = cleaning_job_service.schema_consistency("j1")
 
@@ -223,8 +272,8 @@ def test_schema_consistency_api(monkeypatch):
     from cleaning_main import app
 
     _create_job()
-    cleaning_job_service.report_shard(_fp_report("silo-1", 0, FP_A))
-    cleaning_job_service.report_shard(_fp_report("silo-2", 1, FP_A))
+    _accept(_fp_report("silo-1", 0, FP_A))
+    _accept(_fp_report("silo-2", 1, FP_A))
 
     body = TestClient(app).get("/api/cleaning-jobs/j1/schema-consistency").json()
 

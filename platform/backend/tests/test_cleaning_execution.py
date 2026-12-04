@@ -1,8 +1,7 @@
-"""G2 실행권한·영속 예약·DAG·실제 로컬 출력·비동기/분할 의미 회귀."""
+"""G2 실행권한·영속 예약·DAG·실제 로컬 출력·분할 의미 회귀 (몫 시작·보고는 Flower 전달이 부르는 내부 함수)."""
 from __future__ import annotations
 
 import argparse
-import asyncio
 import importlib
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -12,13 +11,13 @@ import pytest
 from fastapi import HTTPException
 
 from config.server_manager import save_servers
-from models.cleaning_schemas import CleaningJobCreate, CleaningRecipeRequest, ShardReport, ShardProgress
+from models.cleaning_schemas import CleaningJobCreate, CleaningRecipeRequest, ShardReport
 from models.federated_schemas import SiloGroupRequest
 from services import cleaning_execution as runtime, cleaning_job_service as jobs
 from services import cleaning_recipe_service as recipes, silo_group_service
 from silo_sdk import synthetic
 from silo_sdk.cleaning import apply_recipe
-from silo_sdk import cleaning_output, cleaning_runtime
+from silo_sdk import cleaning_output
 
 
 @pytest.fixture(autouse=True)
@@ -38,8 +37,8 @@ def create(identity="j", **extra):
         group_id="g", dataset_label="silo-sources", **extra))
 
 
-def claim(identity="j", key="claim"):
-    return jobs.start_shard(identity, 0, "silo-1", key).shards[0]
+def claim(identity="j"):
+    return runtime.start(identity, 0, "silo-1").shards[0]
 
 
 def result(identity, token, **extra):
@@ -51,55 +50,51 @@ def result(identity, token, **extra):
 
 def test_due_claim_is_unique_and_survives_reload(setup):
     create(scheduled_at=(setup[0] + timedelta(seconds=10)).isoformat())
-    assert jobs.list_assigned_shards("silo-1", "pending") == []
+    assert not runtime.ready(jobs.get_job("j"))
     with pytest.raises(HTTPException):
         claim()
     setup[0] += timedelta(seconds=10)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        def attempt(key):
+        def attempt(_):
             try:
-                return claim(key=key).attempt_id
+                return claim().attempt_id
             except HTTPException as exc:
                 return exc.status_code
-        tokens = list(pool.map(attempt, ["one", "two"]))
+        tokens = list(pool.map(attempt, range(2)))
     assert tokens.count(409) == 1
     stored = jobs.get_job("j").shards[0]
-    assert claim(key=stored.claim_id).attempt_id == stored.attempt_id
+    with pytest.raises(HTTPException):
+        claim()  # 이미 시작한 몫은 다시 시작하지 않는다.
     importlib.reload(jobs)
     assert jobs.get_job("j").shards[0].attempt_id == stored.attempt_id
-    assert jobs.list_assigned_shards("silo-1", "pending") == []
+    assert jobs.get_job("j").shards[0].status == "running"
 
 
 def test_retry_idempotency_and_late_attempt_do_not_duplicate_output(setup):
     create(retry_backoff_seconds=5)
     first = claim()
-    jobs.report_shard(result("j", first.attempt_id, error="transient", retryable=True))
+    runtime.report(result("j", first.attempt_id, error="transient", retryable=True))
     assert jobs.get_job("j").shards[0].status == "retry_wait"
     with pytest.raises(HTTPException):
         claim()
     setup[0] += timedelta(seconds=5)
     runtime.tick()
-    second = claim(key="two")
+    second = claim()
     good = result("j", second.attempt_id)
-    assert jobs.report_shard(good).total_rows_out == 8
-    assert jobs.report_shard(good).total_rows_out == 8
+    assert runtime.report(good).total_rows_out == 8
+    assert runtime.report(good).total_rows_out == 8
     with pytest.raises(HTTPException):
-        jobs.report_shard(result("j", first.attempt_id))
+        runtime.report(result("j", first.attempt_id))
     assert jobs.get_job("j").shards[0].attempt == 2
     assert [a["status"] for a in jobs.get_job("j").shards[0].attempts] == ["failed", "completed"]
 
 
-def test_timeout_exhaustion_reschedule_and_progress_revoke_old_execution(setup):
+def test_timeout_exhaustion_and_reschedule_revoke_old_execution(setup):
     create(timeout_seconds=2, max_attempts=1)
     first = claim()
-    runtime.progress("j", 0, ShardProgress(silo_id="silo-1", attempt_id=first.attempt_id,
-                                        processed_units=1, total_units=6, stage="map_schema"))
-    with pytest.raises(HTTPException):
-        runtime.progress("j", 0, ShardProgress(silo_id="silo-1", attempt_id=first.attempt_id,
-                                            processed_units=0, total_units=6))
     setup[0] += timedelta(seconds=3)
     with pytest.raises(HTTPException):
-        claim()  # 같은 claim 재전송도 deadline 뒤에는 실행권한을 돌려주지 않는다.
+        claim()  # deadline 뒤에도 running 몫은 다시 시작하지 않는다.
     runtime.tick()
     runtime.tick()
     failed = jobs.get_job("j")
@@ -110,13 +105,13 @@ def test_timeout_exhaustion_reschedule_and_progress_revoke_old_execution(setup):
     importlib.reload(jobs)
     assert jobs.get_job("j").generation == 1
     with pytest.raises(HTTPException):
-        jobs.report_shard(result("j", first.attempt_id))
+        runtime.report(result("j", first.attempt_id))
     setup[0] = scheduled
-    second = claim(key="second-generation")
-    jobs.report_shard(result("j", second.attempt_id))
+    second = claim()
+    runtime.report(result("j", second.attempt_id))
     assert jobs.get_job("j").status == "completed"
     with pytest.raises(HTTPException):
-        jobs.report_shard(result("j", first.attempt_id))
+        runtime.report(result("j", first.attempt_id))
 
 
 def test_dag_executes_after_success_and_propagates_final_failure():
@@ -127,13 +122,13 @@ def test_dag_executes_after_success_and_propagates_final_failure():
     with pytest.raises(HTTPException):
         runtime.require_training_output("pre")
     pre = claim("pre")
-    jobs.report_shard(result("pre", pre.attempt_id))
+    runtime.report(result("pre", pre.attempt_id))
     assert claim("post").status == "running"
     assert runtime.require_training_output("pre").status == "completed"
     create("bad")
     create("blocked", depends_on=["bad"])
     token = claim("bad").attempt_id
-    jobs.report_shard(result("bad", token, error="permanent"))
+    runtime.report(result("bad", token, error="permanent"))
     runtime.tick()
     assert jobs.get_job("blocked").status == "failed"
     assert len(jobs.get_job("blocked").events) == 1
@@ -145,7 +140,7 @@ def test_dag_executes_after_success_and_propagates_final_failure():
 def test_periodic_occurrence_is_persisted_once_and_previous_result_immutable(setup):
     create(interval_seconds=10, max_occurrences=2, scheduled_at=setup[0].isoformat())
     token = claim().attempt_id
-    jobs.report_shard(result("j", token))
+    runtime.report(result("j", token))
     runtime.tick()
     assert len(jobs.list_jobs()) == 1
     setup[0] += timedelta(seconds=10)
@@ -156,7 +151,7 @@ def test_periodic_occurrence_is_persisted_once_and_previous_result_immutable(set
     next_job = next(j for j in jobs.list_jobs() if j.job_id != "j")
     assert next_job.occurrence == 2 and next_job.schedule_id == "j"
     assert jobs.get_job("j").shards[0].output_hash == "c" * 64
-    jobs.report_shard(result(next_job.job_id, claim(next_job.job_id).attempt_id))
+    runtime.report(result(next_job.job_id, claim(next_job.job_id).attempt_id))
     setup[0] += timedelta(seconds=100)
     runtime.tick()
     assert len(jobs.list_jobs()) == 2
@@ -233,51 +228,24 @@ def test_internal_partition_work_overlaps_and_respects_parallelism(monkeypatch):
     assert rows == [{"name": "a"} for _ in range(7)] and counts == {"lowercase": 7}
 
 
-def test_real_async_worker_finishes_independent_job_while_one_recipe_io_waits(tmp_path):
+def test_linked_output_reads_reported_local_output_and_frozen_snapshot(tmp_path):
     synthetic.write_sources("silo-1", tmp_path)
     create("fast")
-    jobs.create_job(CleaningJobCreate(job_id="slow", recipe_name="slow", recipe_version="1.0.0",
-                                    group_id="g", dataset_label="silo-sources"))
-    fast_done = threading.Event()
-    observations, payloads = [], []
+    shard = runtime.start("fast", 0, "silo-1").shards[0]
+    manifest = cleaning_output.execute(str(tmp_path), "silo-1", jobs.get_job("fast").model_dump(),
+                                       shard.model_dump(), recipes.get_recipe("r", "1.0.0").model_dump())
+    fields = {key: manifest[key] for key in ("rows_in", "rows_out", "step_counters", "schema_fingerprint",
+                                             "output_id", "output_hash", "source_hash", "recipe_hash")}
+    runtime.report(ShardReport(job_id="fast", shard_index=0, silo_id="silo-1", attempt_id=shard.attempt_id,
+        started_at="2026-10-19T00:00:00Z", completed_at="2026-10-19T00:00:01Z", **fields))
+    assert jobs.get_job("fast").status == "completed"
 
     class Bridge:
         silo_id = "silo-1"
 
-        def list_assigned_shards(self, status):
-            return sorted([a.model_dump() for a in jobs.list_assigned_shards(self.silo_id, status)],
-                          key=lambda a: a["job_id"], reverse=True)  # slow를 먼저 요청
-
-        def start_cleaning_shard(self, job_id, index, claim_id):
-            return jobs.start_shard(job_id, index, self.silo_id, claim_id).model_dump()
-
         def fetch_cleaning_recipe(self, name, version):
-            if name == "slow":
-                observations.append("slow_wait")
-                assert fast_done.wait(5), "독립 fast 작업이 느린 recipe I/O 동안 전진해야 함"
-                observations.append("slow_resumed")
             return recipes.get_recipe(name, version).model_dump()
 
-        def cleaning_progress(self, job_id, index, attempt_id, done, total, stage):
-            return runtime.progress(job_id, index, ShardProgress(silo_id=self.silo_id,
-                attempt_id=attempt_id, processed_units=done, total_units=total, stage=stage)).model_dump()
-
-        def report_cleaning_shard(self, job_id, index, **fields):
-            payloads.append(fields)
-            fields.setdefault("started_at", "2026-10-19T00:00:00Z")
-            fields.setdefault("completed_at", "2026-10-19T00:00:01Z")
-            answer = jobs.report_shard(ShardReport(job_id=job_id, shard_index=index,
-                silo_id=self.silo_id, **fields)).model_dump()
-            if job_id == "fast":
-                observations.append("fast_done")
-                fast_done.set()
-            return answer
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        assert asyncio.run(cleaning_runtime.cycle(Bridge(), str(tmp_path), executor)) == [True, True]
-    assert observations.index("slow_wait") < observations.index("fast_done") < observations.index("slow_resumed")
-    assert all(j.status == "completed" for j in jobs.list_jobs())
-    assert all("rows" not in p and "source_files" not in p for p in payloads)
     from scripts.silo_worker import _linked_output
     args = argparse.Namespace(silo_id="silo-1", data_dir=str(tmp_path))
     bridge = Bridge()
@@ -290,7 +258,7 @@ def test_real_async_worker_finishes_independent_job_while_one_recipe_io_waits(tm
     assert _linked_output(args, bridge, "fast", {"silo-1": frozen})[0] == rows
 
 
-def test_api_claim_report_idempotency_and_reschedule_validate_execution_identity(monkeypatch):
+def test_api_has_no_silo_claim_progress_report_routes_and_reschedule_still_validates(monkeypatch):
     from fastapi.testclient import TestClient
     from config import settings
     from main import app
@@ -298,49 +266,8 @@ def test_api_claim_report_idempotency_and_reschedule_validate_execution_identity
     create()
     client = TestClient(app)
     path = "/api/cleaning-jobs/j/shards/0"
-    claim_body = {"silo_id": "silo-1", "claim_id": "same-request"}
-    first = client.post(f"{path}/start", json=claim_body).json()
-    again = client.post(f"{path}/start", json=claim_body).json()
-    assert first["shards"][0]["attempt_id"] == again["shards"][0]["attempt_id"]
-    payload = result("j", first["shards"][0]["attempt_id"]).model_dump()
-    assert client.post(f"{path}/report", json=payload).json()["total_rows_out"] == 8
-    assert client.post(f"{path}/report", json=payload).json()["total_rows_out"] == 8
-    assert client.post(f"{path}/report", json={**payload, "attempt_id": "wrong"}).status_code == 409
+    for action in ("start", "progress", "report"):
+        assert client.post(f"{path}/{action}", json={"silo_id": "silo-1"}).status_code == 404
+    assert client.get("/api/cleaning-shards", params={"silo_id": "silo-1"}).status_code == 404
+    assert jobs.get_job("j").shards[0].status == "pending"
     assert client.post("/api/cleaning-jobs/j/reschedule", json={"scheduled_at": "2026-10-19T00:00:00"}).status_code == 422
-    assert client.post("/api/cleaning-jobs/j/shards/-1/start", json=claim_body).status_code == 400
-
-
-def test_async_cancellation_revokes_attempt_and_cleans_progress_task(tmp_path):
-    create()
-    entered, release = threading.Event(), threading.Event()
-    class Client:
-        silo_id = "silo-1"
-
-        def start_cleaning_shard(self, identity, index, claim_id):
-            return jobs.start_shard(identity, index, self.silo_id, claim_id).model_dump()
-
-        def fetch_cleaning_recipe(self, name, version):
-            entered.set()
-            assert release.wait(5)
-            return recipes.get_recipe(name, version).model_dump()
-
-        def report_cleaning_shard(self, identity, index, **fields):
-            return jobs.report_shard(ShardReport(job_id=identity, shard_index=index,
-                silo_id=self.silo_id, started_at="t", completed_at="t", **fields)).model_dump()
-
-    async def scenario(executor):
-        task = asyncio.create_task(cleaning_runtime.process_assignment(Client(),
-            {"job_id": "j", "shard_index": 0}, str(tmp_path), executor))
-        try:
-            assert await asyncio.to_thread(entered.wait, 3)
-            task.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await task
-        finally:
-            release.set()
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        asyncio.run(scenario(executor))
-    shard = jobs.get_job("j").shards[0]
-    assert shard.status == "retry_wait" and shard.error == "정제 worker 실행 취소"
-    assert shard.output_id is None
