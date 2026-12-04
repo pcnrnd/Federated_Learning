@@ -110,9 +110,9 @@ export function LiveDriftCard({ compact = false }: { compact?: boolean }) {
   </section>
 }
 
-const fields: Array<{ key: keyof DriftPolicyDraft; label: string }> = [
+const fields: Array<{ key: keyof DriftPolicyDraft; label: string; hint?: string }> = [
   { key: 'warning', label: '경고 PSI' }, { key: 'critical', label: '경보 PSI' },
-  { key: 'minimum', label: '최소 유효 표본 수' }, { key: 'maxAge', label: '현재 관측 유효시간 (초)' },
+  { key: 'minimum', label: '최소 유효 표본 수' }, { key: 'maxAge', label: '현재 관측 유효시간', hint: '초' },
 ]
 
 export function LiveDriftSettings() {
@@ -124,12 +124,18 @@ export function LiveDriftSettings() {
     <div className="drift-settings-body">
       <h4>서버 비교 정책과 기준 선택</h4>
       <p>경고 PSI &lt; 경보 PSI. 설정은 선택한 공통 분포 설정의 모든 사일로에 적용됩니다.</p>
-      <div className="drift-settings-grid">{fields.map(({ key, label }) => <div className="control-group" key={key}>
-        <label htmlFor={`live-drift-${key}`}>{label}</label>
-        <input id={`live-drift-${key}`} className="model-input" type="number" step={key === 'warning' || key === 'critical' ? 'any' : '1'}
+      <div className="drift-settings-grid">{fields.map(({ key, label, hint }) => {
+        const id = `live-drift-${key}`
+        const hintId = hint ? `${id}-hint` : undefined
+        const input = <input id={id} aria-describedby={hintId} className="model-input" type="number"
+          step={key === 'warning' || key === 'critical' ? 'any' : '1'}
           min={key === 'warning' ? 0 : undefined} value={state.policyDraft[key]} disabled={state.livePending}
           onChange={(event) => state.setPolicyDraft(key, event.target.value)} />
-      </div>)}</div>
+        return <div className="control-group" key={key}>
+          <label htmlFor={id}>{label}</label>
+          {hint ? <div className="input-with-unit">{input}<small id={hintId}>{hint}</small></div> : input}
+        </div>
+      })}</div>
       {!parsed && <p className="drift-settings-error">유한한 PSI 임계값과 1 이상의 정수 표본 수·유효시간을 입력하세요.</p>}
       <button className="btn btn-primary" disabled={!parsed || state.livePending} onClick={() => { void state.saveLivePolicy() }}>정책 저장·재조회</button>
       <button className="btn btn-secondary" disabled={!row.current_report_id || state.livePending || Boolean(state.liveError) || row.state === 'invalid'}

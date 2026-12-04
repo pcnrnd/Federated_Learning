@@ -2,11 +2,11 @@ import { driftScopeKey, parseDriftDraft, type DriftPolicyDraft } from '@/lib/dis
 import { SERVER_DATA_OFF_HINT, type UiDataMode } from '@/lib/uiMode'
 import { useMonitoringStore } from '@/store/useMonitoringStore'
 
-const fields: Array<{ key: keyof DriftPolicyDraft; label: string }> = [
+const fields: Array<{ key: keyof DriftPolicyDraft; label: string; hint?: string }> = [
   { key: 'warning', label: '경고 PSI' },
   { key: 'critical', label: '경보 PSI' },
   { key: 'minimum', label: '최소 유효 표본 수' },
-  { key: 'maxAge', label: '현재 관측 유효시간 (초)' },
+  { key: 'maxAge', label: '현재 관측 유효시간', hint: '초' },
 ]
 
 interface LiveDriftPolicySectionProps {
@@ -27,11 +27,13 @@ export function LiveDriftPolicySection({ mode }: LiveDriftPolicySectionProps) {
       <div className="drift-settings-body" aria-label="비교 정책">
         {mode === 'demo' && <p className="desc">{SERVER_DATA_OFF_HINT}</p>}
         <div className="drift-settings-grid">
-          {fields.map(({ key, label }) => (
-            <div className="control-group" key={key}>
-              <label htmlFor={`live-drift-${key}`}>{label}</label>
+          {fields.map(({ key, label, hint }) => {
+            const id = `live-drift-${key}`
+            const hintId = hint ? `${id}-hint` : undefined
+            const input = (
               <input
-                id={`live-drift-${key}`}
+                id={id}
+                aria-describedby={hintId}
                 className="model-input"
                 type="number"
                 step={key === 'warning' || key === 'critical' ? 'any' : '1'}
@@ -41,8 +43,12 @@ export function LiveDriftPolicySection({ mode }: LiveDriftPolicySectionProps) {
                 title={mode === 'demo' ? SERVER_DATA_OFF_HINT : undefined}
                 onChange={(event) => state.setPolicyDraft(key, event.target.value)}
               />
+            )
+            return <div className="control-group" key={key}>
+              <label htmlFor={id}>{label}</label>
+              {hint ? <div className="input-with-unit">{input}<small id={hintId}>{hint}</small></div> : input}
             </div>
-          ))}
+          })}
         </div>
         {!parsed && !disabled && (
           <p className="drift-settings-error">유한한 PSI 임계값과 1 이상의 정수 표본 수·유효시간을 입력하세요.</p>

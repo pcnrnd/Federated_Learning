@@ -156,16 +156,20 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
         </div>
 
         <div className="control-group model-form-note">
-          <label htmlFor="new-model-note">비고 (선택)</label>
-          <input
-            id="new-model-note"
-            type="text"
-            className="model-input"
-            value={note}
-            disabled={mainDisabled}
-            placeholder={mainDisabled ? '—' : '배포 메모 / 변경 사항'}
-            onChange={(e) => setNote(e.target.value)}
-          />
+          <label htmlFor="new-model-note">비고</label>
+          <div className="input-with-unit">
+            <input
+              id="new-model-note"
+              aria-describedby="new-model-note-hint"
+              type="text"
+              className="model-input"
+              value={note}
+              disabled={mainDisabled}
+              placeholder={mainDisabled ? '—' : '배포 메모 / 변경 사항'}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <small id="new-model-note-hint">선택</small>
+          </div>
         </div>
       </div>
 

@@ -60,6 +60,9 @@ test('PSI·N·버전·관측 창을 표시하고 내부 관측 ID를 숨긴다',
   for (const value of ['1.200000', 'ridge-model@2.1.0', '사일로1', '<td>전체 표본 수</td><td>101</td><td>203</td>',
     '<td>유효 표본 수</td><td>100</td><td>200</td>', '<td>제외 표본 수</td><td>1</td><td>3</td>',
     shortLocalTime('2026-10-20T00:11:00Z'), '미확인']) expect(content).toContain(value)
+  expect(content).toContain('<label for="live-drift-maxAge">현재 관측 유효시간</label>')
+  expect(content).toContain('aria-describedby="live-drift-maxAge-hint"')
+  expect(content).toContain('<small id="live-drift-maxAge-hint">초</small>')
   expect(content).not.toMatch(/baseline-report|current-report|관측 계보|경고 계보/)
   expect(content).not.toContain('90.0%')
   expect(content).not.toContain('확인은 경고를 읽었다는 뜻입니다')

@@ -110,6 +110,9 @@ test('NewModelForm·UnifiedPipelineForm·Drift는 세 모드에서 동일 field 
 
     const modelHtml = renderToStaticMarkup(<NewModelForm defaultProject="p" onClose={() => {}} />)
     assertIds(modelHtml, MAIN_MODEL_FIELD_IDS)
+    expect(modelHtml).toContain('<label for="new-model-note">비고</label>')
+    expect(modelHtml).toContain('aria-describedby="new-model-note-hint"')
+    expect(modelHtml).toContain('<small id="new-model-note-hint">선택</small>')
 
     const pipeHtml = renderToStaticMarkup(<UnifiedPipelineForm onClose={() => {}} />)
     assertIds(pipeHtml, MAIN_PIPELINE_FIELD_IDS)
@@ -118,6 +121,9 @@ test('NewModelForm·UnifiedPipelineForm·Drift는 세 모드에서 동일 field 
 
     const driftHtml = renderToStaticMarkup(<DriftSettingsPanel />)
     assertIds(driftHtml, LIVE_DRIFT_POLICY_FIELD_IDS)
+    expect(driftHtml).toContain('<label for="live-drift-maxAge">현재 관측 유효시간</label>')
+    expect(driftHtml).toContain('aria-describedby="live-drift-maxAge-hint"')
+    expect(driftHtml).toContain('<small id="live-drift-maxAge-hint">초</small>')
 
     const controlHtml = renderToStaticMarkup(<ControlPanel />)
     assertIds(controlHtml, CONTROL_TRAINING_FIELD_IDS)
