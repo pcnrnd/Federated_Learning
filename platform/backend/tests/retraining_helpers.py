@@ -7,7 +7,7 @@ from config.server_manager import save_servers
 from models.cleaning_schemas import CleaningJobCreate, CleaningRecipeRequest, ShardReport
 from models.federated_schemas import SiloGroupRequest
 from models.packaging_schemas import ModelRegisterRequest
-from services import cleaning_job_service as clean, cleaning_recipe_service as recipes
+from services import cleaning_execution, cleaning_job_service as clean, cleaning_recipe_service as recipes
 from services import distribution_service as distribution, distribution_drift as drift
 from services import model_registry, ridge_artifacts, silo_group_service
 from silo_sdk.cleaning_output import execute, load_output
@@ -21,12 +21,12 @@ def clean_local(world, job_id):
     manifests = {}
     for assigned in clean.get_job(job_id).shards:
         node = assigned.silo_id
-        job = clean.start_shard(job_id, assigned.shard_index, node, job_id + node)
+        job = cleaning_execution.start(job_id, assigned.shard_index, node)
         shard = job.shards[assigned.shard_index]
         manifest = execute(str(world.data[node]), node, job.model_dump(), shard.model_dump(), world.recipe)
         fields = {key: manifest[key] for key in ("rows_in", "rows_out", "step_counters", "schema_fingerprint",
                   "output_id", "output_hash", "source_hash", "recipe_hash")}
-        clean.report_shard(ShardReport(job_id=job_id, shard_index=assigned.shard_index, silo_id=node,
+        cleaning_execution.report(ShardReport(job_id=job_id, shard_index=assigned.shard_index, silo_id=node,
             attempt_id=shard.attempt_id, started_at=shard.started_at, completed_at=world.at, **fields))
         manifests[node] = manifest
     return manifests

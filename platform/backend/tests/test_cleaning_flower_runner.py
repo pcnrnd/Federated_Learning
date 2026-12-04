@@ -10,7 +10,7 @@ import pytest
 
 from silo_sdk import cleaning_flower_runner as runner
 from silo_sdk import cleaning_handoff as handoff
-from silo_sdk import cleaning_output, cleaning_runtime, hdfs
+from silo_sdk import cleaning_output, hdfs
 from silo_sdk.cleaning import recipe_hash
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -52,8 +52,8 @@ class Calls:
         monkeypatch.setattr(runner.subprocess, "run", record)
 
 
-def test_executor_command_is_the_http_paths_core():
-    assert runner.EXECUTOR == cleaning_runtime._executor_command()
+def test_executor_command_is_the_execution_core():
+    assert runner.EXECUTOR == [sys.executable, "-u", "-m", "silo_sdk.cleaning_executor"]
 
 
 def test_runs_execution_core_and_matches_direct_execute(tmp_path, monkeypatch):

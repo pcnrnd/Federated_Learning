@@ -153,10 +153,11 @@
 | GET | `/api/cleaning-jobs` | 모든 잡 |
 | POST | `/api/cleaning-jobs` | 새 잡 (자동 샤드 배정) |
 | GET | `/api/cleaning-jobs/{id}` | 단건 |
-| POST | `/api/cleaning-jobs/{id}/shards/{shard_index}/start` | 샤드 처리 시작 |
-| POST | `/api/cleaning-jobs/{id}/shards/{shard_index}/report` | 샤드 결과 보고 (`schema_fingerprint` 선택) |
 | GET | `/api/cleaning-jobs/{id}/schema-consistency` | 사일로 간 공통 스키마 지문 일치 판정 |
-| GET | `/api/cleaning-shards?silo_id=&status=` | 사일로에 배정된 샤드 (작업 번호 없이 대기 샤드 찾기) |
+| POST | `/api/cleaning-jobs/{id}/reschedule` | 다시 예약 (새 세대) |
+
+샤드 시작·결과 보고는 HTTP 경로가 없다. 중앙 스케줄러가 Flower `query.clean`으로 규칙을 보내고
+사일로 회신(건수·해시·지문)을 샤드에 반영한다.
 
 레시피의 `mapping`(매핑표)은 다원천 단계(`map_schema`·`union_sources`·`join_sources` 등)에
 필요하다 — 공통 스키마(형식·허용 범위), 원천별 컬럼 대응, 단위 배율·오프셋, 코드표.

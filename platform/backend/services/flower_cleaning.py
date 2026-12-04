@@ -1,6 +1,5 @@
-"""정제 규칙 Flower 전달(기본 경로) — 중앙은 규칙·지문을 보내고 회신의 건수·해시만 받는다 (계획 F2, D47·D49).
+"""정제 규칙 Flower 전달(유일한 경로) — 중앙은 규칙·지문을 보내고 회신의 건수·해시만 받는다 (계획 F2, D47·D49).
 
-- FED_CLEANING_TRANSPORT: flower(기본) | rest(되돌림용, 사일로가 HTTP로 가져감). rest면 여기서는 아무것도 하지 않는다.
 - 작업 1개의 실행 1회 = `flwr run` 1회(request.json kind=clean). 준비된 샤드를 시작해 attempt를 발급하고 제출한다.
   SuperLink 실행은 학습과 합쳐 동시에 1개다(flower_engine._busy).
 - ServerApp(flower_app.cleaning_server)이 노드마다 query.clean을 보내고 회신을 result.json에 쓴다.
@@ -14,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import time
 import uuid
 from datetime import datetime
@@ -30,16 +28,7 @@ from silo_sdk import cleaning_handoff as handoff
 
 logger = logging.getLogger(__name__)
 
-ENV_TRANSPORT = "FED_CLEANING_TRANSPORT"
-TRANSPORTS = ("flower", "rest")
 RUN_MARGIN_SECONDS = 120.0  # deadline 뒤 실행 종료를 기다리는 여유 (회신 ttl 60초 + ServerApp 기록)
-
-
-def transport() -> str:
-    value = (os.getenv(ENV_TRANSPORT) or "flower").strip().lower()
-    if value not in TRANSPORTS:
-        raise ValueError(f"{ENV_TRANSPORT}={value!r}는 {TRANSPORTS} 중 하나여야 합니다")
-    return value
 
 
 def run_dir(job: CleaningJob) -> Path:
@@ -107,7 +96,7 @@ def _start(job: CleaningJob) -> CleaningJob | None:
     for shard in job.shards:
         if shard.status in ("pending", "retry_wait") and cleaning_execution.due(shard.next_attempt_at):
             try:
-                job = cleaning_execution.start(job.job_id, shard.shard_index, shard.silo_id, None)
+                job = cleaning_execution.start(job.job_id, shard.shard_index, shard.silo_id)
             except HTTPException as exc:
                 logger.warning("정제 %s 몫 %s 시작 안 함: %s", job.job_id, shard.shard_index, exc.detail)
     return job if _running(job) else None
@@ -180,8 +169,6 @@ def _poll(job: CleaningJob) -> bool:
 
 def tick() -> list[str]:
     """진행 중 정제 실행 점검 → SuperLink가 비어 있으면 다음 작업 1개 제출. 처리한 작업 ID 반환."""
-    if transport() != "flower":
-        return []
     active = [j for j in jobs.list_jobs() if j.status in ("pending", "running")]
     if not active:
         return []

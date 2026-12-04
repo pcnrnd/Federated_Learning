@@ -21,7 +21,7 @@ CENTRAL = [*(BACKEND / d for d in ("api", "services", "models", "config", "stora
            BACKEND / "flower_app" / "cleaning_server.py", BACKEND / "flower_app" / "cleaning_messages.py"]
 # 사일로에서만 도는 데이터 처리 모듈(14종 실행·매핑·출력 저장·HDFS·로컬 학습·원천 생성)과 표 처리 라이브러리
 BANNED = {"silo_sdk.cleaning", "silo_sdk.integration", "silo_sdk.cleaning_output",
-          "silo_sdk.cleaning_executor", "silo_sdk.cleaning_runtime", "silo_sdk.cleaning_flower_runner",
+          "silo_sdk.cleaning_executor", "silo_sdk.cleaning_flower_runner",
           "silo_sdk.hdfs", "silo_sdk.training_runtime", "silo_sdk.synthetic", "silo_sdk.client",
           "csv", "pandas"}
 EXCLUDED = {
@@ -114,7 +114,6 @@ SERVER_RESULT = {"kind", "job_id", "generation", "replies", "errors", "missing"}
 @pytest.mark.unit
 @pytest.mark.parametrize("model_name, allowed", [
     ("ShardReport", SHARD_REPORT), ("ShardAssignment", SHARD), ("CleaningJob", JOB),
-    ("ShardProgress", {"silo_id", "attempt_id", "processed_units", "total_units", "stage"}),
     ("CleaningRecipe", {"name", "version", "description", "steps", "created_at", "mapping"}),
     ("RegisteredRecipe", {"name", "version", "description", "steps", "created_at", "mapping",
                           "recipe_hash"}),

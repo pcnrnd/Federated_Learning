@@ -118,18 +118,15 @@ class DistributionCollector:
         configs = [validate_config(c) for c in self.client.list_distribution_configs()]
         if not configs:
             return
-        assignments = self.client.list_assigned_shards("completed")
+        jobs = sorted(self.client.list_cleaning_jobs(), key=lambda job: job.get("created_at", ""))
         collected = 0
-        for assignment in assignments:
-            if self.stopping.is_set():
-                return
-            relevant = [c for c in configs if c["recipe_name"] == assignment["recipe_name"]
-                        and c["recipe_version"] == assignment["recipe_version"]]
+        for job in jobs:
+            relevant = [c for c in configs if c["recipe_name"] == job["recipe_name"]
+                        and c["recipe_version"] == job["recipe_version"]]
             if not relevant:
                 continue
-            job = self.client.get_cleaning_job(assignment["job_id"])
             for shard in job["shards"]:
-                if shard["shard_index"] != assignment["shard_index"] or shard["silo_id"] != self.client.silo_id:
+                if shard["silo_id"] != self.client.silo_id:
                     continue
                 if shard["status"] != "completed" or not shard.get("output_id"):
                     continue  # legacy 행 수 전용 성공은 검증된 로컬 출력이 아니다.
@@ -148,7 +145,7 @@ async def run_collector(collector: DistributionCollector, poll_interval: float) 
             await asyncio.to_thread(collector.cycle)
         except Exception as exc:  # noqa: BLE001
             logger.warning("분포 로컬 수집 보류: %s", type(exc).__name__)
-        # 정제 claim loop와 독립적으로 동작하며 종료 신호를 짧은 간격으로 확인한다.
+        # 정제 처리기(clean-flower)와 독립적으로 동작하며 종료 신호를 짧은 간격으로 확인한다.
         for _ in range(max(1, int(max(0.1, poll_interval) * 10))):
             if collector.stopping.is_set():
                 return

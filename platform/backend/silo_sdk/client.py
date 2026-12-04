@@ -308,75 +308,15 @@ class SiloClient:
     def fetch_cleaning_recipe(self, name: str, version: str) -> dict[str, Any]:
         return self._request("GET", f"/api/cleaning-recipes/{name}/{version}")
 
-    def list_assigned_shards(self, status: str | None = "pending") -> list[Any]:
-        """내게 배정된 정제 샤드 (기본: 대기 중) — 작업 번호 없이 할 일을 찾는다."""
-        result = self._request(
-            "GET", "/api/cleaning-shards" + _query(silo_id=self.silo_id, status=status)
-        )
+    def list_cleaning_jobs(self) -> list[dict[str, Any]]:
+        """정제 작업 목록(몫 상태·출력 ID 포함, 행 없음) — 분포 수집기가 이 사일로의 완료 몫을 찾는다."""
+        result = self._request("GET", "/api/cleaning-jobs")
         if not isinstance(result, list):
-            raise SiloClientError(502, "정제 샤드 목록 응답 형식이 올바르지 않습니다")
+            raise SiloClientError(502, "정제 작업 목록 응답 형식이 올바르지 않습니다")
         return result
 
     def get_cleaning_job(self, job_id: str) -> dict[str, Any]:
         return self._request("GET", f"/api/cleaning-jobs/{job_id}")
-
-    def start_cleaning_shard(self, job_id: str, shard_index: int,
-                             claim_id: str | None = None) -> dict[str, Any]:
-        return self._request(
-            "POST",
-            f"/api/cleaning-jobs/{job_id}/shards/{shard_index}/start",
-            {"silo_id": self.silo_id, "claim_id": claim_id},
-        )
-
-    def report_cleaning_shard(
-        self,
-        job_id: str,
-        shard_index: int,
-        rows_in: int,
-        rows_out: int,
-        step_counters: dict[str, int],
-        *,
-        started_at: str | None = None,
-        completed_at: str | None = None,
-        error: str | None = None,
-        schema_fingerprint: str | None = None,
-        attempt_id: str | None = None,
-        retryable: bool = False,
-        output_id: str | None = None,
-        output_hash: str | None = None,
-        source_hash: str | None = None,
-        recipe_hash: str | None = None,
-    ) -> dict[str, Any]:
-        """정제 샤드 처리 결과 보고 — 통계만, 원시 데이터 없음.
-
-        schema_fingerprint: 정제 결과의 공통 스키마 지문(sha256) — 서버가 사일로 간 일치를 판정.
-        """
-        payload: dict[str, Any] = {
-            "job_id": job_id,
-            "shard_index": shard_index,
-            "silo_id": self.silo_id,
-            "rows_in": int(rows_in),
-            "rows_out": int(rows_out),
-            "step_counters": dict(step_counters),
-            "started_at": started_at or _now_iso(),
-            "completed_at": completed_at or _now_iso(),
-            "error": error,
-        }
-        if schema_fingerprint is not None:
-            payload["schema_fingerprint"] = schema_fingerprint
-        payload.update(attempt_id=attempt_id, retryable=retryable, output_id=output_id,
-                       output_hash=output_hash, source_hash=source_hash, recipe_hash=recipe_hash)
-        return self._request(
-            "POST",
-            f"/api/cleaning-jobs/{job_id}/shards/{shard_index}/report",
-            payload,
-        )
-
-    def cleaning_progress(self, job_id: str, shard_index: int, attempt_id: str,
-                          processed_units: int, total_units: int, stage: str) -> dict[str, Any]:
-        return self._request("POST", f"/api/cleaning-jobs/{job_id}/shards/{shard_index}/progress",
-            {"silo_id": self.silo_id, "attempt_id": attempt_id, "processed_units": processed_units,
-             "total_units": total_units, "stage": stage})
 
     # ---------- 사일로 간 수직 정렬 (HMAC 다이제스트만 — 원본 id 없음) ----------
 

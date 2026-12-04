@@ -1,11 +1,11 @@
 """실제 로컬 정제→카운트→durable ACK/중앙 원장. 원시 행은 사일로 안에만 둔다."""
 from __future__ import annotations
 
-import asyncio
 import copy
 import csv
 import importlib
 import json
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -20,9 +20,8 @@ from models.cleaning_schemas import CleaningJobCreate, CleaningRecipeRequest, Sh
 from models.federated_schemas import SiloGroupRequest
 from models.monitoring_schemas import BaselineRequest
 from models.packaging_schemas import ModelRegisterRequest
-from services import cleaning_job_service as jobs, cleaning_recipe_service as recipes
+from services import cleaning_execution, cleaning_job_service as jobs, cleaning_recipe_service as recipes
 from services import distribution_service as service, drift_detector, model_registry, silo_group_service
-from silo_sdk import cleaning_runtime
 from silo_sdk import distribution_runtime
 from silo_sdk.cleaning_output import execute, load_output
 from silo_sdk.client import SiloClient, SiloClientError
@@ -68,12 +67,12 @@ def output(world, identity="job-1", *, suffix="json", values=None,
         path.write_text(json.dumps(raw), encoding="utf-8")
     jobs.create_job(CleaningJobCreate(job_id=identity, recipe_name="r", recipe_version="1.0.0",
                                      group_id="g", dataset_label="input"))
-    job = jobs.start_shard(identity, 0, "silo-1", identity).model_dump()
+    job = cleaning_execution.start(identity, 0, "silo-1").model_dump()
     shard = job["shards"][0]
     manifest = execute(str(directory), "silo-1", job, shard, world["recipe"])
     fields = {key: manifest[key] for key in ("rows_in", "rows_out", "step_counters", "schema_fingerprint",
                                             "output_id", "output_hash", "source_hash", "recipe_hash")}
-    done = jobs.report_shard(ShardReport(job_id=identity, shard_index=0, silo_id="silo-1", **fields,
+    done = cleaning_execution.report(ShardReport(job_id=identity, shard_index=0, silo_id="silo-1", **fields,
         attempt_id=shard["attempt_id"], started_at=shard["started_at"], completed_at=completed_at))
     path.unlink()  # 성공 출력만 소비해야 한다. 이후 원천 부재가 재정제/fallback을 유발하면 실패한다.
     return manifest, done.model_dump()["shards"][0]
@@ -104,8 +103,8 @@ class Bridge:
     def list_distribution_configs(self):
         return service.list_configs(self.silo_id)
 
-    def list_assigned_shards(self, status="pending"):
-        return [a.model_dump() for a in jobs.list_assigned_shards(self.silo_id, status)]
+    def list_cleaning_jobs(self):
+        return [job.model_dump() for job in jobs.list_jobs()]
 
     def get_cleaning_job(self, job_id):
         return jobs.get_job(job_id).model_dump()
@@ -464,24 +463,33 @@ def test_config_scope_model_and_feature_contract_and_no_implicit_baseline(world)
     assert missing.value.status_code == 404
 
 
-def test_clean_loop_collects_without_any_training_round(world):
+def test_clean_flower_with_central_collects_without_any_training_round(world, monkeypatch):
+    """REST 정제 반복이 없어도 clean-flower가 --central이면 분포 수집기를 함께 띄운다."""
+    from scripts import silo_worker
+    from silo_sdk import cleaning_flower_runner
     manifest, _ = output(world)
     config = config_for(world, manifest)
     bridge = Bridge()
-    async def scenario():
-        task = asyncio.create_task(cleaning_runtime.run(bridge, str(world["data"]), poll_interval=0.01))
-        try:
-            for _ in range(200):
-                if bridge.calls:
-                    break
-                await asyncio.sleep(0.01)
-            assert bridge.calls
-        finally:
-            task.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await task
-    asyncio.run(scenario())
+    monkeypatch.setattr(silo_worker, "SiloClient", lambda central, silo_id, **_: bridge)
+
+    def flower_loop(*_args):
+        for _ in range(500):  # 정제 처리기가 도는 동안 수집기 스레드가 한 번 보낸다
+            if bridge.calls:
+                return
+            threading.Event().wait(0.01)
+    monkeypatch.setattr(cleaning_flower_runner, "run_with_signals", flower_loop)
+    silo_worker.main(["clean-flower", "--silo-id", "silo-1", "--central", "http://central",
+                      "--data-dir", str(world["data"]), "--poll-interval", "0.01"])
+    assert bridge.calls
     assert service.get_current(config["config_id"], "silo-1")["valid_count"] == 6
+
+
+def test_clean_flower_without_central_does_not_start_collector(world, monkeypatch):
+    from scripts import silo_worker
+    from silo_sdk import cleaning_flower_runner
+    monkeypatch.setattr(silo_worker, "SiloClient", lambda *_a, **_k: pytest.fail("중앙 주소 없이 연결 금지"))
+    monkeypatch.setattr(cleaning_flower_runner, "run_with_signals", lambda *_args: None)
+    silo_worker.main(["clean-flower", "--silo-id", "silo-1", "--data-dir", str(world["data"])])
 
 
 def test_api_and_legacy_baseline_contracts_remain_separate(world):
