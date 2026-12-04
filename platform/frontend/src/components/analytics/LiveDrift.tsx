@@ -1,7 +1,7 @@
-import { siloDisplayName } from '@/lib/siloResources'
+import { useSiloName } from '@/hooks/useSiloName'
 import { shortLocalTime } from '@/api/mappers'
 import { isLiveConfigured } from '@/api/client'
-import { driftAvailabilityLabel, driftScopeKey, parseDriftDraft, type DriftPolicyDraft } from '@/lib/distributionDrift'
+import { driftAction, driftAvailabilityLabel, driftScopeKey, parseDriftDraft, type DriftPolicyDraft } from '@/lib/distributionDrift'
 import { useMonitoringStore } from '@/store/useMonitoringStore'
 import type { DriftObservation } from '@/types/simulation'
 
@@ -24,14 +24,14 @@ function DistributionCounts({ row, unavailable }: ObservationProps) {
 }
 
 function Observation({ row, unavailable }: ObservationProps) {
+  const siloName = useSiloName()
   const label = unavailable ? '갱신 실패 · 현재 판단 불가' : row.state === 'ready' && row.severity ? severityLabel[row.severity] : driftAvailabilityLabel[row.state]
   const level = unavailable || row.state !== 'ready' ? 'warn' : row.severity === 'stable' ? 'ok' : row.severity === 'critical' ? 'alert' : 'warn'
   return <>
     <div className="deploy-card-head">
-      <h4>{row.model_name}@{row.version} · {siloDisplayName(row.node_id)} · {row.feature}</h4>
+      <h4>{row.model_name}@{row.version} · {siloName(row.node_id)} · {row.feature}</h4>
       <strong className={`drift-badge drift-badge-${level}`} role={row.state !== 'ready' || row.severity !== 'stable' ? 'status' : undefined}>{label}</strong>
     </div>
-    {row.reason && <p className="drift-desc">{row.reason}</p>}
     <div className="model-table-wrapper">
       <table className="model-table" aria-label="기준·현재 관측 비교">
         <thead><tr><th scope="col">항목</th><th scope="col">기준</th><th scope="col">현재</th></tr></thead>
@@ -57,6 +57,7 @@ function Observation({ row, unavailable }: ObservationProps) {
 }
 
 function DriftAlerts({ row }: ObservationProps) {
+  const siloName = useSiloName()
   const alerts = useMonitoringStore((state) => state.liveAlerts)
   const pending = useMonitoringStore((state) => state.livePending)
   const ack = useMonitoringStore((state) => state.ackLiveAlert)
@@ -69,7 +70,7 @@ function DriftAlerts({ row }: ObservationProps) {
         <h4>{severityLabel[alert.severity]} · {statusLabel[alert.status]}</h4>
         <span className="desc">정책 v{alert.policy_version}</span>
       </div>
-      <p className="drift-desc">{alert.message} · {siloDisplayName(alert.node_id)} · {alert.feature}</p>
+      <p className="drift-desc">{siloName(alert.node_id)} · {alert.feature}{alert.cause !== 'ready' && ` · ${driftAction(alert.cause)}`}</p>
       <dl className="deploy-meta">
         <div><dt>발생</dt><dd>{shortLocalTime(alert.triggered_at)}</dd></div>
         {alert.acked_at && <div><dt>확인</dt><dd>{shortLocalTime(alert.acked_at)}</dd></div>}
@@ -83,6 +84,7 @@ function DriftAlerts({ row }: ObservationProps) {
 
 export function LiveDriftCard({ compact = false }: { compact?: boolean }) {
   const state = useMonitoringStore()
+  const siloName = useSiloName()
   if (!isLiveConfigured()) return null
   const row = state.liveRows.find((value) => driftScopeKey(value) === state.selectedScope)
   return <section className="glass-panel deploy-card" aria-label="데이터 드리프트">
@@ -97,10 +99,11 @@ export function LiveDriftCard({ compact = false }: { compact?: boolean }) {
         <select id="live-drift-scope" className="model-input" value={state.selectedScope ?? ''} disabled={state.livePending}
           onChange={(event) => state.selectLiveScope(event.target.value)}>
           {state.liveRows.map((value) => <option key={driftScopeKey(value)} value={driftScopeKey(value)}>
-            {value.model_name}@{value.version} · {value.feature} · {siloDisplayName(value.node_id)}
+            {value.model_name}@{value.version} · {value.feature} · {siloName(value.node_id)}
           </option>)}
         </select>
       </div>
+      {row && !compact && !state.liveError && driftAction(row.state) && <p className="drift-desc">{driftAction(row.state)}</p>}
       {row && <><Observation row={row} unavailable={Boolean(state.liveError)} /><DriftAlerts row={row} /></>}
     </>}
   </section>

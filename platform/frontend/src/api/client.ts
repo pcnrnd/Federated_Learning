@@ -24,7 +24,7 @@ function buildHeaders(hasBody: boolean): Record<string, string> {
 }
 
 /** 화면에 쓰는 상태별 안내. HTTP 코드·경로·응답 원문은 화면에 올리지 않는다. */
-function statusMessage(status: number): string {
+export function statusMessage(status: number): string {
   if (status === 400 || status === 422) return '입력값을 확인한 뒤 다시 시도하세요'
   if (status === 401 || status === 403) return '권한이 없어 요청을 처리할 수 없습니다'
   if (status === 404) return '요청한 대상을 찾을 수 없습니다'

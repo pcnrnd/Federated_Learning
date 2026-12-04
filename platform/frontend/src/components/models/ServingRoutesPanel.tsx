@@ -2,21 +2,77 @@ import { useEffect, useState } from 'react'
 import { shortLocalTime } from '@/api/mappers'
 import { isLiveConfigured } from '@/api/client'
 import { SERVER_DATA_OFF_HINT } from '@/lib/uiMode'
-import { comparisonGate, servingInputs } from '@/lib/servingRequests'
+import { comparisonGate, promotionReasonText, SERVING_INPUT_HINT, servingInputs } from '@/lib/servingRequests'
 import { useModelStore } from '@/store/useModelStore'
 import { useServingStore } from '@/store/useServingStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
-import type { ServingGateDraft } from '@/types/simulation'
+import type { ServingEvent, ServingGateDraft, ServingShadow } from '@/types/simulation'
 
 const ROUTE_STATUS = { active: '사용 중', promoted: '승격 완료', rolled_back: '복원 완료', closed: '종료' } as const
-const LABELS: Record<keyof ServingGateDraft, string> = {
-  min_pairs: '최소 동일 요청 비교 N', window_seconds: '비교 구간 (초)', max_age_seconds: '최대 관측 나이 (초)',
-  max_error_rate: '최대 오류율 (0~1)', max_mean_abs_difference: '최대 평균 절대 예측 차이',
-  max_latency_ratio: '최대 그림자/주 모델 지연 비율 (선택)',
-}
+const GATE_FIELDS = [
+  { key: 'min_pairs', label: '최소 동일 요청 수', hint: '건', min: 1, step: 1 },
+  { key: 'window_seconds', label: '비교 구간', hint: '초', min: 1, max: 86400, step: 1 },
+  { key: 'max_age_seconds', label: '최대 관측 나이', hint: '초', min: 1, max: 86400, step: 1 },
+  { key: 'max_error_rate', label: '최대 오류율', hint: '0~1', min: 0, max: 1, step: 'any' },
+  { key: 'max_mean_abs_difference', label: '최대 평균 절대 예측 차이', hint: '', min: 0, step: 'any' },
+  { key: 'max_latency_ratio', label: '최대 그림자/주 모델 지연 비율', hint: '선택', min: 0, step: 'any' },
+] satisfies Array<{ key: keyof ServingGateDraft; label: string; hint: string; min: number; max?: number; step: number | 'any' }>
 const EMPTY: ServingGateDraft = { min_pairs: '', window_seconds: '', max_age_seconds: '',
   max_error_rate: '', max_mean_abs_difference: '', max_latency_ratio: '' }
-const metric = (value: number | null | undefined) => value == null ? '미측정' : value.toFixed(3)
+const metric = (value: number | null | undefined, unit = '') =>
+  value == null ? '미측정' : `${value.toFixed(3)}${unit ? ` ${unit}` : ''}`
+
+function modelRole(role: string) {
+  if (role === 'primary') return '주 모델'
+  if (role === 'shadow') return '그림자'
+  return '모델'
+}
+
+const SHADOW_STATUS = {
+  initializing: ['기동 중', 'deploying'], active: ['사용 중', 'done'], promoted: ['승격 완료', 'done'],
+  aborted: ['중단', 'pending'], rolled_back: ['복원 완료', 'done'], failed: ['기동 실패', 'failed'],
+} satisfies Record<ServingShadow['status'], [string, string]>
+
+function ShadowHistory({ shadow, pending, onAction }: {
+  shadow: ServingShadow; pending: boolean; onAction: (id: string, action: 'retry' | 'abort') => Promise<boolean>
+}) {
+  const { status, cleanup_pending: cleanup } = shadow
+  const [label, style] = SHADOW_STATUS[status] ?? ['상태 확인 필요', 'pending']
+  const canRetry = status === 'failed' || status === 'initializing'
+  return <div className="glass-panel deploy-card">
+    <div className="deploy-card-head"><h4>그림자 {shadow.shadow_version}</h4>
+      <span className={`dep-state-badge dep-state-${style}`}>{label}</span>
+    </div>
+    {(cleanup || shadow.error) && <p className="text-red">{cleanup ? '남은 실행을 정리하세요'
+      : canRetry ? '그림자 모델 기동을 다시 시도하세요' : '그림자 모델의 실행 상태를 확인하세요'}</p>}
+    {(canRetry || status === 'active') && <div className="serving-routes-actions">
+      {canRetry && !cleanup && <button type="button" className="model-action deploy" disabled={pending}
+        onClick={() => { void onAction(shadow.shadow_id, 'retry') }}>동일 기동 재시도</button>}
+      <button type="button" className="model-action remove" disabled={pending}
+        onClick={() => { void onAction(shadow.shadow_id, 'abort') }}>{cleanup ? '그림자 정리 재시도' : '그림자 중단'}</button>
+    </div>}
+  </div>
+}
+
+const EVENT_STATUS = { pending: '진행 중', completed: '완료', interrupted: '중단' }
+const ROLE_RESULT = { ok: '성공', error: '오류', interrupted: '중단' }
+function RequestHistory({ events }: { events: ServingEvent[] }) {
+  return <details><summary>요청 이력</summary>{events.length ? <div className="model-table-wrapper">
+    <table className="model-table" aria-label="요청 이력">
+      <thead><tr>{['시각', '모델 역할', '결과', '처리시간'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{events.map((event) => {
+        const time = shortLocalTime(event.started_at)
+        const status = EVENT_STATUS[event.status] ?? '상태 확인 필요'
+        const roles = Object.entries(event.roles)
+        if (!roles.length) return <tr key={event.request_id}><td>{time}</td><td>미확인</td><td>{status}</td><td>미측정</td></tr>
+        return roles.map(([role, result]) => <tr key={`${event.request_id}/${role}`}>
+          <td>{time}</td><td>{modelRole(role)}</td>
+          <td>{event.status === 'completed' ? ROLE_RESULT[result.status] ?? '상태 확인 필요' : status}</td>
+          <td>{metric(result.duration_ms, 'ms')}</td>
+        </tr>)
+      })}</tbody>
+    </table></div> : <p className="deploy-empty">요청을 전송하세요.</p>}</details>
+}
 
 export function ServingRoutesPanel() {
   const state = useServingStore()
@@ -53,7 +109,7 @@ export function ServingRoutesPanel() {
   }
   const predict = () => {
     try { const inputs = servingInputs(inputText); setInputText(''); setDraftError(null); void state.predict(inputs) }
-    catch { setDraftError('요청 입력은 비어 있지 않은 JSON 배열이어야 합니다') }
+    catch { setDraftError(SERVING_INPUT_HINT) }
   }
   const loadGate = () => {
     if (!route?.comparison_gate) return
@@ -112,15 +168,20 @@ export function ServingRoutesPanel() {
         </summary>
         <div className="drift-settings-body">
           <button type="button" className="model-action" disabled={!route.comparison_gate} onClick={loadGate}>서버 기준 불러오기</button>
-          {(Object.keys(LABELS) as Array<keyof ServingGateDraft>).map((key) => <label key={key} className="control-group">
-            {LABELS[key]}<input className="model-input" type="number" value={gateDraft[key]}
-              onChange={(event) => setGateDraft((draft) => ({ ...draft, [key]: event.target.value }))} />
-          </label>)}
+          {GATE_FIELDS.map(({ key, label, hint, min, max, step }) => <div key={key} className="control-group">
+            <label htmlFor={`serving-${key}`}>{label}</label>
+            <div className="input-with-unit">
+              <input id={`serving-${key}`} className="model-input" type="number" min={min} max={max} step={step}
+                aria-describedby={hint ? `serving-${key}-hint` : undefined} value={gateDraft[key]}
+                onChange={(event) => setGateDraft((draft) => ({ ...draft, [key]: event.target.value }))} />
+              {hint && <small id={`serving-${key}-hint`}>{hint}</small>}
+            </div>
+          </div>)}
           <button type="button" className="model-action deploy" disabled={state.pending || !route.shadow_deployment_id} onClick={submitGate}>기준 저장·새 비교 구간 시작</button>
         </div>
       </details>
       <textarea aria-label="일시적 예측 확인 입력" className="model-input" value={inputText}
-        onChange={(event) => setInputText(event.target.value)} placeholder="JSON 입력 배열" />
+        onChange={(event) => setInputText(event.target.value)} placeholder={SERVING_INPUT_HINT} />
       <div className="serving-routes-actions">
         <button type="button" className="model-action deploy" disabled={state.pending || route.status === 'closed' || !inputText.trim()} onClick={predict}>요청 전송</button>
       </div>
@@ -129,24 +190,25 @@ export function ServingRoutesPanel() {
         <dl className="deploy-meta">
           <div><dt>비교 구간</dt><dd>{shortLocalTime(state.comparison.window_start)} ~ {shortLocalTime(state.comparison.window_end)}</dd></div>
           <div><dt>동일 요청 비교 수</dt><dd>{state.comparison.pairs}</dd></div>
-          <div><dt>예측 차이 평균</dt><dd>{metric(state.comparison.mean_abs_difference)}</dd></div>
+          <div><dt>평균 절대 예측 차이</dt><dd>{metric(state.comparison.mean_abs_difference)}</dd></div>
           <div><dt>진행 중</dt><dd>{state.comparison.pending}</dd></div>
           <div><dt>재시작 중단</dt><dd>{state.comparison.interrupted}</dd></div>
         </dl>
         <div className="model-table-wrapper">
           <table className="model-table" aria-label="요청 경로 성능 비교">
             <thead><tr>
-              {['모델', '요청', '성공', '오류', '지연 (ms)', '완료', '완료 시각 창 처리량 (요청/초)', '동일 요청 지연 (ms)'].map((label) => <th key={label} scope="col">{label}</th>)}
+              {['모델', '요청', '성공', '오류', '지연', '완료', '완료 시각 창 처리량', '동일 요청 지연'].map((label) => <th key={label} scope="col">{label}</th>)}
             </tr></thead>
             <tbody>{Object.entries(state.comparison.roles).map(([role, value]) => <tr key={role}>
-              <td>{role === 'primary' ? '주 모델' : '그림자'}</td>
+              <td>{modelRole(role)}</td>
               <td>{value.requests}</td><td>{value.successes}</td><td>{value.errors}</td>
-              <td>{metric(value.mean_latency_ms)}</td><td>{value.completed_requests ?? value.successes + value.errors}</td>
-              <td>{metric(value.throughput_rps)}</td><td>{metric(state.comparison?.paired_roles[role]?.mean_latency_ms)}</td>
+              <td>{metric(value.mean_latency_ms, 'ms')}</td><td>{value.completed_requests ?? value.successes + value.errors}</td>
+              <td>{metric(value.throughput_rps, '요청/초')}</td><td>{metric(state.comparison?.paired_roles[role]?.mean_latency_ms, 'ms')}</td>
             </tr>)}</tbody>
           </table>
         </div>
-        <p>{state.comparison.gate_ready ? '관측 기준 충족 · 승격 시 현재 건강 상태를 다시 확인합니다' : state.comparison.gate_reasons.join(' · ')}</p>
+        {state.comparison.gate_ready ? <span className="dep-state-badge dep-state-done">승격 기준 충족</span>
+          : <p>{promotionReasonText(state.comparison.gate_reasons)}</p>}
       </>}
       <div className="serving-routes-actions">
         <button type="button" className="model-action deploy" disabled={state.pending || !state.comparison?.gate_ready} onClick={() => { void state.action('promote') }}>요청 경로 승격</button>
@@ -154,18 +216,10 @@ export function ServingRoutesPanel() {
         <button type="button" className="model-action remove" disabled={state.pending || route.status === 'closed'} onClick={() => { void state.action('close') }}>경로 종료·정리</button>
         {route.cleanup_pending && <button type="button" className="model-action" disabled={state.pending} onClick={() => { void state.action('cleanup') }}>미확인 정리 재시도</button>}
       </div>
-      {route.error && <p role="alert" className="text-red">{route.error}</p>}
-      <ul>{state.shadows.filter((value) => value.route_id === route.route_id).map((value) => <li key={value.shadow_id}>
-        그림자 {value.shadow_version}: {value.status} {value.error}
-        {(value.status === 'failed' || value.status === 'initializing') && !value.cleanup_pending && <button type="button" disabled={state.pending}
-          onClick={() => { void state.shadowAction(value.shadow_id, 'retry') }}>동일 기동 재시도</button>}
-        {['active', 'initializing', 'failed'].includes(value.status) && <button type="button" disabled={state.pending}
-          onClick={() => { void state.shadowAction(value.shadow_id, 'abort') }}>{value.cleanup_pending ? '그림자 정리 재시도' : '그림자 중단'}</button>}
-      </li>)}</ul>
-      <details><summary>요청·오류 메타 기록</summary><ul>{state.events.map((event) => <li key={event.request_id}>
-        {event.request_id} · {event.status} · {shortLocalTime(event.started_at)} · {Object.entries(event.roles).map(([role, value]) =>
-          `${role}: ${value.version}/${value.status}/${metric(value.duration_ms)}ms/${value.error_code ?? '오류 없음'}`).join(' · ')}
-      </li>)}</ul></details>
+      {route.error && <p role="alert" className="text-red">{route.cleanup_pending ? '남은 실행을 정리하세요' : '요청 경로 상태를 확인하세요'}</p>}
+      {state.shadows.filter((shadow) => shadow.route_id === route.route_id).map((shadow) =>
+        <ShadowHistory key={shadow.shadow_id} shadow={shadow} pending={state.pending} onAction={state.shadowAction} />)}
+      <RequestHistory events={state.events} />
     </>}
   </div>
 }

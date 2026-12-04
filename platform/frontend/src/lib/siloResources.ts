@@ -40,9 +40,11 @@ export function refreshSiloObservation(silo: Silo, now = Date.now(), connectionF
  * 화면 표시명은 데모 시드와 같은 `사일로N` 규칙으로 통일한다.
  * 서버 label(예: 시드 스크립트의 "데모 사일로 N")은 `silo-N` 형식이 아닌 사일로에만 쓴다.
  */
-export function siloDisplayName(siloId: string, label: string = siloId): string {
+export function siloDisplayName(siloId: string, label?: string): string {
   const n = /^silo-(\d+)$/.exec(siloId)?.[1]
-  return n ? `사일로${Number(n)}` : label
+  if (n) return `사일로${Number(n)}`
+  const name = label?.trim()
+  return name && name !== siloId ? name : '사일로'
 }
 
 const RESOURCE_DESCRIPTIONS: Record<string, string> = {

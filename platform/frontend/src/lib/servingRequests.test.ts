@@ -17,5 +17,5 @@ test('승격 gate는 명시한 N/구간/최신성/오류/예측 차이를 그대
 
 test('실제 요청 입력은 JSON 배열로 파싱하고 빈 배열/객체를 거부한다', () => {
   expect(servingInputs('[[1,2,3]]')).toEqual([[1, 2, 3]])
-  for (const value of ['[]', '{}', 'NaN', '']) expect(() => servingInputs(value)).toThrow()
+  for (const value of ['[]', '{}', 'NaN', '']) expect(() => servingInputs(value)).toThrow('입력값을 대괄호로 묶어 입력하세요')
 })

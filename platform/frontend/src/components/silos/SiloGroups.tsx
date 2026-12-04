@@ -42,7 +42,7 @@ export function SiloGroups() {
           <input id="silo-group-desc" className="model-input" value={draft.description} onChange={(e) => patchGroup({ description: e.target.value })} /></div>
         <div className="control-group"><label htmlFor="silo-group-aggregator">집계자</label>
           <select id="silo-group-aggregator" className="model-input" value={draft.aggregator_node_id ?? ''} onChange={(e) => patchGroup({ aggregator_node_id: e.target.value || null, member_node_ids: draft.member_node_ids.filter((id) => id !== e.target.value) })}>
-            <option value="">일반 그룹 (집계자 없음)</option>{nodes.map((s) => <option key={s.serverId} value={s.serverId}>{s.name}</option>)}
+            <option value="">집계자 없음</option>{nodes.map((s) => <option key={s.serverId} value={s.serverId}>{s.name}</option>)}
           </select></div>
       </div>
       <fieldset className="silo-group-fieldset" disabled={pending}><legend>참여 사일로</legend><div className="silo-group-members">{nodes.filter((s) => s.serverId !== draft.aggregator_node_id).map((s) => <label key={s.serverId} className="silo-group-member">

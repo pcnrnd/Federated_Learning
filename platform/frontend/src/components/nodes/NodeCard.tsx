@@ -39,7 +39,7 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
     ? `(${parent.name} 하위 노드)`
     : childCount > 0
       ? `(로컬 집계자 · 하위 ${childCount})`
-      : '(학습 사일로)'
+      : '학습 사일로'
 
   const isCutOff = parent !== undefined && !parent.enabled
   const badgeLabel = !node.enabled

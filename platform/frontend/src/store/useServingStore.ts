@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { apiGet, apiMutation, isLiveConfigured } from '@/api/client'
+import { apiGet, apiMutation, isLiveConfigured, statusMessage } from '@/api/client'
+import { promotionReasonText } from '@/lib/servingRequests'
 import { newDeploymentRequestId } from '@/lib/deploymentRequests'
 import { useSimulationStore } from './useSimulationStore'
 import type { ServingComparison, ServingEvent, ServingGate, ServingRoute, ServingShadow } from '@/types/simulation'
@@ -44,7 +45,13 @@ async function mutate(path: string, body?: unknown, method: 'POST' | 'PUT' = 'PO
     const refreshed = await useServingStore.getState().poll()
     return current() && refreshed
   } catch (error) {
-    if (current()) useServingStore.setState({ error: error instanceof Error ? error.message : '요청 경로 호출 실패' })
+    if (current()) {
+      const status = error instanceof Error && 'status' in error ? error.status : undefined
+      const message = path.endsWith('/promote') && (status === 409 || status === undefined)
+        ? promotionReasonText(error instanceof Error ? [error.message] : [])
+        : typeof status === 'number' ? statusMessage(status) : '요청 경로 상태를 확인하고 다시 시도하세요'
+      useServingStore.setState({ error: message })
+    }
     return false
   } finally {
     if (current()) useServingStore.setState({ pending: false })
@@ -79,8 +86,8 @@ export const useServingStore = create<ServingState>((set, get) => ({
       if (!current()) return false
       set({ routes, shadows, selected, comparison, events, error: null })
       return true
-    } catch (error) {
-      if (current()) set({ error: error instanceof Error ? error.message : '요청 경로 조회 실패' })
+    } catch {
+      if (current()) set({ error: '요청 경로를 다시 조회하세요' })
       return false
     }
   },

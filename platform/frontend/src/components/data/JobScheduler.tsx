@@ -164,7 +164,7 @@ export function JobScheduler() {
                             disabled={livePending}
                             onClick={() => void rescheduleLiveJob(job.id, new Date().toISOString())}
                           >
-                            재예약(즉시)
+                            즉시 재예약
                           </button>
                           <input
                             className="model-input"

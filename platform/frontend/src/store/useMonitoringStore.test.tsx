@@ -5,6 +5,7 @@ import { shortLocalTime } from '@/api/mappers'
 import { DriftCard } from '@/components/analytics/DriftCard'
 import { LiveDriftCard, LiveDriftSettings } from '@/components/analytics/LiveDrift'
 import { draftForPolicy, driftScopeKey, emptyDriftDraft } from '@/lib/distributionDrift'
+import { useSiloStore } from '@/store/useSiloStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
 import type { DistributionAlert, DistributionOverview, DistributionPolicy, DriftObservation } from '@/types/simulation'
 import { useMonitoringStore as store } from './useMonitoringStore'
@@ -58,12 +59,14 @@ test('PSI·N·버전·관측 창을 표시하고 내부 관측 ID를 숨긴다',
   const content = html()
   for (const value of ['1.200000', 'ridge-model@2.1.0', '사일로1', '<td>전체 표본 수</td><td>101</td><td>203</td>',
     '<td>유효 표본 수</td><td>100</td><td>200</td>', '<td>제외 표본 수</td><td>1</td><td>3</td>',
-    shortLocalTime('2026-10-20T00:11:00Z'), '실제 PSI 임계 초과']) expect(content).toContain(value)
+    shortLocalTime('2026-10-20T00:11:00Z'), '미확인']) expect(content).toContain(value)
   expect(content).not.toMatch(/baseline-report|current-report|관측 계보|경고 계보/)
   expect(content).not.toContain('90.0%')
   expect(content).not.toContain('확인은 경고를 읽었다는 뜻입니다')
   const summary = renderToStaticMarkup(<DriftCard />)
-  expect(summary).toContain(`${row.reason} · 사일로1`)
+  expect(summary).toContain('<p class="drift-desc">사일로1</p>')
+  expect(summary).not.toContain(row.reason)
+  expect(content).not.toContain(alert.message)
   store.setState({ liveAlerts: [] })
   expect(html()).toContain('<p class="deploy-empty">이 대상의 경고가 없습니다.</p>')
 })
@@ -75,6 +78,33 @@ test.each(['missing_baseline', 'stale', 'invalid', 'insufficient'] as const)('%s
   expect(content).toContain('계산할 수 없음')
   expect(content).not.toContain('0.000000')
   expect(content).not.toContain('<strong>정상</strong>')
+})
+
+test('등록명은 요약·선택·관측·이력에 표시하고 미등록 사일로와 판정 원문은 숨긴다', async () => {
+  const original = useSiloStore.getState().silos
+  const node = 'private-site-id'
+  const reason = 'bin·schema·개수·해시 PRIVATE_HASH'
+  const observation = { ...row, node_id: node, reason, state: 'unconfigured' as const, psi: null, policy: null }
+  fetch.mockResolvedValue({ ...snapshot(), items: [observation],
+    alerts: [{ ...alert, node_id: node, cause: 'invalid', message: reason }] })
+  await loaded()
+  const visible = () => renderToStaticMarkup(<DriftCard />).replace(/<[^>]*>/g, '')
+  try {
+    useSiloStore.setState({ silos: [{ id: 1, serverId: node, name: '춘천 기관', endpoint: '', collectIntervalSec: 15,
+      cpu: null, mem: null, disk: null, thresholds: { cpu: null, mem: null, disk: null } }] })
+    expect(visible().match(/춘천 기관/g)).toHaveLength(4)
+    useSiloStore.setState({ silos: [] })
+    expect(visible()).toContain('비교 정책을 설정하세요 · 사일로')
+    expect(visible()).toContain('사일로 · x · 기준 관측과 현재 관측을 확인하세요')
+    expect(visible()).not.toMatch(/private-site-id|bin·schema|PRIVATE_HASH/)
+  } finally { useSiloStore.setState({ silos: original }) }
+})
+
+test('서버 데이터를 끄면 라운드 번호는 한 번만 표시한다', () => {
+  useSimulationStore.setState({ mockEnabled: true, monitorPoints: [{ round: 9, throughput: 10, latency: 1, drift: .9 }] })
+  const text = renderToStaticMarkup(<DriftCard />).replace(/<[^>]*>/g, '')
+  expect(text.match(/라운드 9/g)).toHaveLength(1)
+  expect(text).not.toContain('(라운드')
 })
 
 test('빈 실제 응답은 데모나 정상값으로 채우지 않는다', async () => {

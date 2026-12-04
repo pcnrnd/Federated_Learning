@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Children, type ReactNode } from 'react'
 import { Pager, usePaged } from '@/components/common/Pager'
 import { formatNumber } from '@/lib/format'
 import { useDataStore } from '@/store/useDataStore'
@@ -9,6 +9,11 @@ import { LiveRoundResult } from './LiveTrainingScheduler'
 
 /** 접힌 결과 블록 — 드리프트 설정 패널과 같은 제목·셰브런 톤 */
 function ResultBlock({ title, children }: { title: string; children: ReactNode }) {
+  if (!Children.toArray(children).length) {
+    return <div className="drift-settings-panel pipeline-result">
+      <div className="drift-settings-header"><span className="drift-settings-title">{title}</span></div>
+    </div>
+  }
   return (
     <details className="drift-settings-panel parity-advanced-section pipeline-result">
       <summary className="drift-settings-header">
@@ -79,7 +84,7 @@ export function PipelineLiveResults() {
     ...trainingJobs.map((job) => (
       <ResultBlock key={`t:${job.job_id}`} title={`학습 ${job.job_id} · ${TRAINING_JOB_STATUS_LABEL[job.status]} · ${job.rounds_completed}/${job.max_rounds}`}>
         {job.error && <p className="text-red">{job.error}</p>}
-        {job.status === 'active' || job.status === 'paused' ? (
+        {(job.status === 'active' || job.status === 'paused') && (
           <div className="silo-group-actions">
             <button
               type="button"
@@ -102,8 +107,6 @@ export function PipelineLiveResults() {
               작업 취소
             </button>
           </div>
-        ) : (
-          <p className="desc">종료된 작업입니다.</p>
         )}
       </ResultBlock>
     )),
