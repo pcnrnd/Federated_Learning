@@ -229,7 +229,7 @@ export function ControlPanel() {
         <h3>
           <i className="fa-solid fa-sliders" /> {mode === 'demo' ? '시뮬레이션 구성 및 제어' : '학습 구성 및 제어'}
         </h3>
-        <span className="desc">{mode === 'demo' ? 'Simulation Settings' : 'Training Settings'}</span>
+        {mode === 'demo' && <span className="desc">Simulation Settings</span>}
       </div>
       <div className="card-body">
         {mode === 'unconfigured' && (
@@ -245,7 +245,7 @@ export function ControlPanel() {
 
         <div className="control-grid-vertical">
           <div className="control-group">
-            <label htmlFor="config-algorithm">합산 알고리즘 (Aggregation Method)</label>
+            <label htmlFor="config-algorithm">합산 알고리즘</label>
             <div className="select-wrapper">
               <select
                 id="config-algorithm"
@@ -266,7 +266,7 @@ export function ControlPanel() {
 
           <Slider
             id="config-rounds"
-            label="총 연합 라운드 수 (Global Rounds)"
+            label="총 연합 라운드 수"
             value={config.totalRounds}
             min={CONFIG_BOUNDS.rounds.min}
             max={CONFIG_BOUNDS.rounds.max}
@@ -277,7 +277,7 @@ export function ControlPanel() {
 
           <Slider
             id="config-epochs"
-            label="로컬 학습 반복 횟수 (Local Epochs)"
+            label="로컬 학습 반복 횟수"
             value={config.localEpochs}
             min={CONFIG_BOUNDS.epochs.min}
             max={CONFIG_BOUNDS.epochs.max}
@@ -288,7 +288,7 @@ export function ControlPanel() {
 
           <Slider
             id="config-lr"
-            label="로컬 학습률 (Learning Rate)"
+            label="로컬 학습률"
             value={config.learningRate}
             min={CONFIG_BOUNDS.learningRate.min}
             max={CONFIG_BOUNDS.learningRate.max}

@@ -85,9 +85,6 @@ export function DataView() {
           <h3>
             <i className="fa-solid fa-broom" /> 사일로 데이터 정제 · 샤딩
           </h3>
-          <span className="desc">
-            Data cleansing progress &amp; shard distribution across silos.
-          </span>
         </div>
         <div className="card-body">
           {siloData.length === 0 ? (
@@ -114,9 +111,6 @@ export function DataView() {
           <h3>
             <i className="fa-solid fa-calendar-check" /> 배치 스케줄러 · 데이터 파이프라인
           </h3>
-          <span className="desc">
-            Batch scheduler — job dependencies, parallel execution &amp; state transitions.
-          </span>
         </div>
         <div className="card-body">
           <JobScheduler />

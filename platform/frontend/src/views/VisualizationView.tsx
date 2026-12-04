@@ -58,7 +58,7 @@ const BAR_MODES: Array<{ value: BarMode; label: string }> = [
 interface VizCardProps {
   icon: string
   title: string
-  desc: string
+  desc?: string
   toolbar?: ReactNode
   children: ReactNode
 }
@@ -70,7 +70,7 @@ function VizCard({ icon, title, desc, toolbar, children }: VizCardProps) {
         <h3>
           <i className={`fa-solid ${icon}`} /> {title}
         </h3>
-        <span className="desc">{desc}</span>
+        {desc && <span className="desc">{desc}</span>}
       </div>
       <div className="card-body">
         {toolbar && <div className="viz-toolbar">{toolbar}</div>}
@@ -165,7 +165,7 @@ function TrendCard({ snapshot, models, model, onModelChange, metric, onMetricCha
     </>
   )
   return (
-    <VizCard icon="fa-chart-line" title="사일로별 성능 추이" desc="Per-silo metric trend over time." toolbar={toolbar}>
+    <VizCard icon="fa-chart-line" title="사일로별 성능 추이" toolbar={toolbar}>
       {!model ? (
         <Empty>모델을 등록하면 사일로별 성능 추이를 볼 수 있습니다.</Empty>
       ) : (
@@ -186,7 +186,7 @@ function ParticipationCard({ snapshot, unconfiguredMessage }: SnapshotCardProps)
   const raw = snapshot?.data.participation
   const grid = useMemo(() => (raw ? mapParticipation(raw) : null), [raw])
   return (
-    <VizCard icon="fa-table-cells" title="사일로 × 라운드 참여 매트릭스" desc="Which silos contributed to each training round.">
+    <VizCard icon="fa-table-cells" title="사일로 × 라운드 참여 매트릭스">
       {slot(snapshot, 'participation', grid?.columns.length ? null : '학습 라운드를 시작하면 사일로별 참여 현황이 표시됩니다.', () =>
         grid && <ParticipationHeatmap grid={grid} />,
       unconfiguredMessage)}
@@ -275,7 +275,7 @@ function HistogramCard({ snapshot, selected, onBaselineChange, unconfiguredMessa
     </div>
   )
   return (
-    <VizCard icon="fa-chart-simple" title="기준 분포" desc="Baseline feature distribution used for drift detection." toolbar={toolbar}>
+    <VizCard icon="fa-chart-simple" title="기준 분포" toolbar={toolbar}>
       {slot(snapshot, 'histogram', input?.values.length ? null : '기준 분포를 등록하면 피처별 분포가 표시됩니다.', () =>
         input && <BaselineHistogram input={input} feature={feature} />,
       unconfiguredMessage)}
@@ -287,7 +287,7 @@ function TopologyCard({ snapshot, unconfiguredMessage }: SnapshotCardProps) {
   const raw = snapshot?.data.topology
   const layout = useMemo(() => (raw ? layoutVizTopology(raw) : null), [raw])
   return (
-    <VizCard icon="fa-diagram-project" title="연합 토폴로지" desc="Central server, groups, aggregators, silos and running deployments.">
+    <VizCard icon="fa-diagram-project" title="연합 토폴로지">
       {slot(snapshot, 'topology', layout?.nodes.length ? null : '사일로를 등록하면 연합 구성이 표시됩니다.', () =>
         layout && <LiveTopology layout={layout} />,
       unconfiguredMessage)}

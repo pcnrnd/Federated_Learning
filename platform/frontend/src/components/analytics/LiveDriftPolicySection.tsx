@@ -22,7 +22,7 @@ export function LiveDriftPolicySection({ disabled = false }: LiveDriftPolicySect
 
   return (
     <details className="parity-advanced-section drift-settings-panel" open={false}>
-      <summary>실제 비교 정책 (PSI)</summary>
+      <summary>실제 비교 정책</summary>
       <div className="drift-settings-body" aria-label="실제 비교 정책">
         {disabled && <p className="desc">{LIVE_DEMO_CAPABILITY_REASON}</p>}
         <div className="drift-settings-grid">

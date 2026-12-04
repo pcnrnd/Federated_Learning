@@ -33,7 +33,7 @@ export function GlobalHeader() {
           </div>
           <div className="header-metric-card">
             <span className="lbl">누적 전송 트래픽</span>
-            <span className="val text-purple">{mockEnabled ? formatMB(traffic) : '미수집'}</span>
+            <span className="val text-purple">{mockEnabled ? formatMB(traffic) : '-'}</span>
           </div>
         </div>
       </div>

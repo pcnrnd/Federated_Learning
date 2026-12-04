@@ -138,27 +138,27 @@ export function RecipeEditor({
               onChange={(event) => onDraftChange({ description: event.target.value })}
             />
           </label>
-          <p className="desc">단계 {stepCount}개{hasMapping ? ' · 매핑표를 함께 저장합니다.' : ''}</p>
-          <StepEditor
-            steps={draft?.steps ?? recipe?.steps ?? []}
-            catalog={catalog}
-            catalogStatus={catalogStatus}
-            editable={editing && !pending}
-            hints={fieldHints}
-            mapping={draft?.mapping ?? recipe?.mapping ?? null}
-            onSteps={(steps) => onDraftChange({ steps })}
-            onMapping={(mapping) => onDraftChange({ mapping })}
-          />
-          {recipe && !editing ? (
-            <DryRunPanel key={`${recipe.name}@${recipe.version}`} name={recipe.name} version={recipe.version} catalog={catalog} />
-          ) : null}
-          {formError ? <p className="text-red" role="alert">{formError}</p> : null}
-          {editing && draft ? (
-            <button type="button" className="btn btn-primary" disabled={pending || !canSaveRecipe(draft)} onClick={onSave}>
-              새 버전으로 저장
-            </button>
-          ) : null}
         </div>
+        <p className="desc">단계 {stepCount}개{hasMapping ? ' · 매핑표를 함께 저장합니다.' : ''}</p>
+        <StepEditor
+          steps={draft?.steps ?? recipe?.steps ?? []}
+          catalog={catalog}
+          catalogStatus={catalogStatus}
+          editable={editing && !pending}
+          hints={fieldHints}
+          mapping={draft?.mapping ?? recipe?.mapping ?? null}
+          onSteps={(steps) => onDraftChange({ steps })}
+          onMapping={(mapping) => onDraftChange({ mapping })}
+        />
+        {recipe && !editing ? (
+          <DryRunPanel key={`${recipe.name}@${recipe.version}`} name={recipe.name} version={recipe.version} catalog={catalog} />
+        ) : null}
+        {formError ? <p className="text-red" role="alert">{formError}</p> : null}
+        {editing && draft ? (
+          <button type="button" className="btn btn-primary" disabled={pending || !canSaveRecipe(draft)} onClick={onSave}>
+            새 버전으로 저장
+          </button>
+        ) : null}
       </div>
     </section>
   )

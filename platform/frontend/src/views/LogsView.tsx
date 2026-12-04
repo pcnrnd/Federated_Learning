@@ -11,9 +11,6 @@ export function LogsView() {
             <h3>
               <i className="fa-solid fa-terminal" /> 시스템 연합 학습 오케스트레이터 실시간 로그
             </h3>
-            <span className="desc">
-              Filtering and monitoring global and private node communications.
-            </span>
           </div>
           <LogFilters />
         </div>

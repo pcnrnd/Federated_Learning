@@ -114,7 +114,7 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
           <span className="val text-cyan">{accLabel}</span>
         </div>
         <div className="node-stat-row font-medium">
-          <span className="label">로컬 오차율 (Loss)</span>
+          <span className="label">로컬 오차율</span>
           <span className="val text-red">{lossLabel}</span>
         </div>
       </div>

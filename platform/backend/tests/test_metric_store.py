@@ -31,6 +31,19 @@ def test_ingest_then_query_returns_in_chronological_order():
 
 
 @pytest.mark.unit
+def test_query_pages_latest_500_samples_in_chronological_order():
+    for i in reversed(range(502)):
+        metric_store.ingest(_sample(i, f"2026-05-14T00:{i // 60:02d}:{i % 60:02d}Z"))
+
+    latest, total = metric_store.query(metric="accuracy", limit=500)
+    older, _ = metric_store.query(metric="accuracy", offset=500, limit=500)
+
+    assert total == 502
+    assert [sample.value for sample in latest] == list(range(2, 502))
+    assert [sample.value for sample in older] == [0, 1]
+
+
+@pytest.mark.unit
 def test_query_filters_by_node():
     metric_store.ingest(_sample(0.9))
     other = _sample(0.7).model_copy(update={"node_id": "silo-3"})

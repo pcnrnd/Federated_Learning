@@ -169,11 +169,11 @@ def query(
             all_samples = [s for s in all_samples if s.timestamp <= end_time]
 
     total = len(all_samples)
-    if offset:
-        all_samples = all_samples[offset:]
-    if limit is not None:
-        all_samples = all_samples[:limit]
-    return all_samples, total
+    if limit is None:
+        return all_samples[offset:], total
+    # 최신 표본부터 페이지를 세고, 각 페이지 안에서는 시간 오름차순을 유지한다.
+    end = max(0, total - offset)
+    return all_samples[max(0, end - limit):end], total
 
 
 def latest(

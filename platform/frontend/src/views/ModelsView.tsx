@@ -27,9 +27,6 @@ export function ModelsView() {
           <h3>
             <i className="fa-solid fa-cubes" /> 연합 모델 버전관리 레지스트리
           </h3>
-          <span className="desc">
-            Model Registry — versioning, promotion &amp; rollback lifecycle.
-          </span>
         </div>
         <div className="card-body">
           <ModelRegistry />
@@ -41,9 +38,6 @@ export function ModelsView() {
           <h3>
             <i className="fa-solid fa-box" /> 모델 패키징
           </h3>
-          <span className="desc">
-            Packaging — container image build for the selected model version.
-          </span>
         </div>
         <div className="card-body">
           <PackagingSection />
@@ -55,9 +49,6 @@ export function ModelsView() {
           <h3>
             <i className="fa-solid fa-truck-fast" /> 모델 배포
           </h3>
-          <span className="desc">
-            Deployment — batch / realtime / edge strategies with rollback.
-          </span>
         </div>
         <div className="card-body">
           <DeploymentSection />

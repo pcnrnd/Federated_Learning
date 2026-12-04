@@ -30,9 +30,6 @@ export function SilosView() {
           <h3>
             <i className="fa-solid fa-warehouse" /> 사일로 리소스 모니터링 · 등록
           </h3>
-          <span className="desc">
-            Silo resource monitoring — CPU / memory / disk with threshold alerts &amp; registration.
-          </span>
         </div>
         <div className="card-body">
           {error && <p role="alert" className="text-red">서버 변경 실패: {error}</p>}

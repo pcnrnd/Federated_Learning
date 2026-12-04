@@ -53,7 +53,7 @@ function buildChartOptions(t: ChartTheme): ChartOptions<'line'> {
         ticks: { color: t.text },
         title: {
           display: true,
-          text: '연합 학습 라운드 (Global Rounds)',
+          text: '연합 학습 라운드',
           color: t.text,
           font: { size: 11 },
         },

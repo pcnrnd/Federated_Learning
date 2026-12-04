@@ -1,4 +1,5 @@
 import { vizLegendKinds, type VizEdgeKind, type VizPlacedNode, type VizTopologyLayout } from '@/lib/vizTopology'
+import { siloDisplayName } from '@/lib/siloResources'
 import { siloColorVar } from '@/lib/chartTheme'
 
 const EDGE_LABEL: Record<VizEdgeKind, string> = {
@@ -19,7 +20,7 @@ const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text
 
 function nodeTitle(n: VizPlacedNode): string {
-  const lines = [n.role === 'group' || n.label === n.id ? n.label : `${n.label} (${n.id})`]
+  const lines = [n.role === 'client' || n.role === 'aggregator' ? siloDisplayName(n.id, n.label) : n.label]
   if (n.groups.length) lines.push(`그룹: ${n.groups.map((g) => g.replace(/^group::/, '')).join(', ')}`)
   if (n.role === 'aggregator') lines.push(n.cluster ? `엣지 클러스터 ${n.cluster} 집계 담당` : '하위 사일로 집계 담당')
   if (n.overBudget) lines.push('자원 한도 초과')

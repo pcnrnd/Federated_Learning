@@ -66,7 +66,7 @@ export function SiloRegisterForm({ onClose }: SiloRegisterFormProps) {
         </div>
 
         <div className="control-group">
-          <label htmlFor="new-silo-endpoint">엔드포인트 (base_url)</label>
+          <label htmlFor="new-silo-endpoint">엔드포인트</label>
           <input
             id="new-silo-endpoint"
             type="text"
