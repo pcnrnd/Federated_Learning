@@ -9,7 +9,8 @@
 #      FED_FLOWER_SUPERLINK=${FLOWER_SUPERLINK_ALIAS}:8000 (Control API). SuperNode는 internal 망에만.
 #   2) 교환 볼륨: 백엔드와 SuperLink(ServerApp 실행 위치)가 같은 볼륨을 같은 경로(/srv/flower-exchange)로
 #      마운트한다. 백엔드 FED_FLOWER_EXCHANGE_DIR=/srv/flower-exchange.
-# SuperNode는 사일로 학습 볼륨(정제 출력)을 읽기 전용으로만 마운트한다. 호스트 포트 없음.
+# SuperNode는 사일로 학습 볼륨(정제 출력)을 읽기 전용으로 마운트하고, 쓰는 곳은 정제 전달 폴더
+# (볼륨 silo-N-flower-inbox, 플랫폼 compose가 만들고 사일로와 같은 경로 /srv/flower-inbox)뿐이다. 호스트 포트 없음.
 # 상한: 서비스당 mem_limit 512m·CPU 1 (10-21 실측과 같음, 7개 합계 3.5GiB).
 
 name: fed-flower
@@ -42,6 +43,24 @@ volumes:
   silo6_learning:
     external: true
     name: fed-g7-c5-46da30-silo-6-learning
+  silo1_inbox:
+    external: true
+    name: silo-1-flower-inbox
+  silo2_inbox:
+    external: true
+    name: silo-2-flower-inbox
+  silo3_inbox:
+    external: true
+    name: silo-3-flower-inbox
+  silo4_inbox:
+    external: true
+    name: silo-4-flower-inbox
+  silo5_inbox:
+    external: true
+    name: silo-5-flower-inbox
+  silo6_inbox:
+    external: true
+    name: silo-6-flower-inbox
 
 x-flower: &flower
   image: ${FLOWER_IMAGE:-fed-flower:1.41.0}
@@ -74,25 +93,43 @@ services:
 
   supernode1:
     <<: *supernode
-    environment: {SILO_ID: silo-1, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}"}
-    volumes: [{type: volume, source: silo1_learning, target: /srv/silo-data, read_only: true}]
+    environment: {SILO_ID: silo-1, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}",
+                  FED_CLEANING_INBOX: /srv/flower-inbox}
+    volumes:
+      - {type: volume, source: silo1_learning, target: /srv/silo-data, read_only: true}
+      - {type: volume, source: silo1_inbox, target: /srv/flower-inbox, read_only: false}
   supernode2:
     <<: *supernode
-    environment: {SILO_ID: silo-2, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}"}
-    volumes: [{type: volume, source: silo2_learning, target: /srv/silo-data, read_only: true}]
+    environment: {SILO_ID: silo-2, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}",
+                  FED_CLEANING_INBOX: /srv/flower-inbox}
+    volumes:
+      - {type: volume, source: silo2_learning, target: /srv/silo-data, read_only: true}
+      - {type: volume, source: silo2_inbox, target: /srv/flower-inbox, read_only: false}
   supernode3:
     <<: *supernode
-    environment: {SILO_ID: silo-3, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}"}
-    volumes: [{type: volume, source: silo3_learning, target: /srv/silo-data, read_only: true}]
+    environment: {SILO_ID: silo-3, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}",
+                  FED_CLEANING_INBOX: /srv/flower-inbox}
+    volumes:
+      - {type: volume, source: silo3_learning, target: /srv/silo-data, read_only: true}
+      - {type: volume, source: silo3_inbox, target: /srv/flower-inbox, read_only: false}
   supernode4:
     <<: *supernode
-    environment: {SILO_ID: silo-4, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}"}
-    volumes: [{type: volume, source: silo4_learning, target: /srv/silo-data, read_only: true}]
+    environment: {SILO_ID: silo-4, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}",
+                  FED_CLEANING_INBOX: /srv/flower-inbox}
+    volumes:
+      - {type: volume, source: silo4_learning, target: /srv/silo-data, read_only: true}
+      - {type: volume, source: silo4_inbox, target: /srv/flower-inbox, read_only: false}
   supernode5:
     <<: *supernode
-    environment: {SILO_ID: silo-5, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}"}
-    volumes: [{type: volume, source: silo5_learning, target: /srv/silo-data, read_only: true}]
+    environment: {SILO_ID: silo-5, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}",
+                  FED_CLEANING_INBOX: /srv/flower-inbox}
+    volumes:
+      - {type: volume, source: silo5_learning, target: /srv/silo-data, read_only: true}
+      - {type: volume, source: silo5_inbox, target: /srv/flower-inbox, read_only: false}
   supernode6:
     <<: *supernode
-    environment: {SILO_ID: silo-6, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}"}
-    volumes: [{type: volume, source: silo6_learning, target: /srv/silo-data, read_only: true}]
+    environment: {SILO_ID: silo-6, SILO_DATA_ROOT: "${FLOWER_SILO_DATA_ROOT:-/srv/silo-data}",
+                  FED_CLEANING_INBOX: /srv/flower-inbox}
+    volumes:
+      - {type: volume, source: silo6_learning, target: /srv/silo-data, read_only: true}
+      - {type: volume, source: silo6_inbox, target: /srv/flower-inbox, read_only: false}

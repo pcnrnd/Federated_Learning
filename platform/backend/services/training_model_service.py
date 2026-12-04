@@ -11,6 +11,7 @@ from config import settings
 from config.yaml_store import save_yaml_atomic
 from models.packaging_schemas import ModelRegisterRequest
 from services import model_registry, ridge_artifacts, training_round_service
+from silo_sdk import training_protocol as protocol
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +106,8 @@ def _record_existing(states, result, existing):
 def register_completed_result(round_id, *, version=None):
     """원장 예약→artifact 게시→레지스트리 등록→완료. 중간 오류는 같은 예약으로 재시도한다."""
     result = training_round_service.get_result(round_id).model_dump()
+    if result["format"] == protocol.XGB_FORMAT:
+        return _register_xgb_result(result, version)
     if result["format"] != "ridge-v1":
         raise HTTPException(status_code=422, detail="실제 ridge 학습 완료 결과를 선택해야 합니다")
     job_id = training_round_service.get_round(round_id).job_id
@@ -139,6 +142,30 @@ def register_completed_result(round_id, *, version=None):
         except (OSError, ValueError) as exc:
             _store(states, identity, error_code=type(exc).__name__)
             raise HTTPException(status_code=409, detail="학습 가중치 저장/무결성 검사가 실패했습니다") from exc
+
+
+def _register_xgb_result(result, version):
+    """XGBoost 완료 결과: 모델 바이트를 model.json으로 저장하고 X7 등록(sha256·예측 대조)을 탄다."""
+    with model_registry.REGISTRY_LOCK:
+        existing = [entry for entry in model_registry.list_models()
+                    if entry.framework == "xgboost" and entry.metadata.get("result_id") == result["result_id"]]
+        if existing:
+            if version is not None and version != existing[0].version:
+                raise HTTPException(status_code=409, detail="이미 등록된 결과의 버전을 바꿀 수 없습니다")
+            return existing[0]
+        chosen = version or _next_version(result["model_name"], result["version"], _load())
+        path = artifact_root() / "xgb" / result["result_id"] / "model.json"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(protocol.decode_model(result["model_b64"]))
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=409, detail="XGBoost 모델 파일을 저장할 수 없습니다") from exc
+        features = list(result.get("features") or [])
+        return model_registry.register_model(ModelRegisterRequest(name=result["model_name"], version=chosen,
+            framework="xgboost", weights_path=str(path),
+            input_schema={"features": features, "dimension": len(features)},
+            output_schema={"target": result.get("target")},
+            metadata={"round_id": result["round_id"], "result_id": result["result_id"]}))
 
 
 def _publish_registration(states, result, binding):

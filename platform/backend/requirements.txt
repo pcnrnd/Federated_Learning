@@ -23,3 +23,6 @@ PyYAML>=6.0
 
 # Flower 엔진 작업(engine=flower) 제어용 CLI(flwr run/ls/stop). 1.41.0 고정(10-21 시험 서버 실측 버전)
 flwr==1.41.0
+
+# 배깅 연합 XGBoost(silo_sdk/xgb_bagging.py)와 모델 등록 시 다시 열어 예측 대조. 3.2.0 고정(다중 클래스 base_score 저장 방식이 버전마다 다름)
+xgboost-cpu==3.2.0

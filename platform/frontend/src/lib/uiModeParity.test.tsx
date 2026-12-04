@@ -62,7 +62,7 @@ test('미설정 API에서도 ControlPanel·NewModelForm 공통 카드가 유지�
   await prepareMode(false, '')
   const { ControlPanel } = await import('@/components/controls/ControlPanel')
   const { NewModelForm } = await import('@/components/models/NewModelForm')
-  expect(renderToStaticMarkup(<ControlPanel />)).toContain('시뮬레이션 구성 및 제어')
+  expect(renderToStaticMarkup(<ControlPanel />)).toContain('학습 구성 및 제어') // 실서버 쪽 화면에는 시뮬레이션이라 쓰지 않는다
   expect(renderToStaticMarkup(<NewModelForm defaultProject="p" onClose={() => {}} />)).toContain('VITE_API_BASE')
 })
 
@@ -244,8 +244,9 @@ test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더
   })
   const { PipelineLiveResults } = await import('@/components/data/PipelineLiveResults')
   const html = renderToStaticMarkup(<PipelineLiveResults />)
-  expect(html).toContain('<span class="cleanse-counter"><span>filter</span> 2</span>')
+  expect(html).toContain('<span class="cleanse-counter">단계 건수 2</span>') // 단계 코드는 화면에 두지 않는다
   expect(html).toContain('step failed')
-  expect(html).toContain('res-1')
-  expect(html).toContain('abc')
+  expect(html).toContain('결과 저장됨')
+  expect(html).toContain('시작 모델: 이전 라운드 결과')
+  for (const internal of ['res-1', 'abc', 'round-1', '>filter']) expect(html).not.toContain(internal)
 })

@@ -8,6 +8,7 @@
 - 백엔드와 SuperLink(ServerApp)는 교환 폴더를 같은 경로로 마운트한다. 라운드마다
   `<교환 폴더>/<round_id>/`에 request.json·app/(FAB 원본)을 쓰고 ServerApp이 result.json을 쓴다.
 - 결과는 training_round_service.complete_external_round로 자체 엔진과 같은 기여·집계·모델 기록이 된다.
+  XGBoost(xgboost_v1)는 같은 함수가 사일로 새 나무를 시작 모델 뒤에 이어 붙여 xgb-bagging-v1 결과를 만든다.
 """
 from __future__ import annotations
 
@@ -43,7 +44,7 @@ AGGREGATE_RTOL = 1e-9
 AGGREGATE_ATOL = 1e-12
 REQUEST_FIELDS = ("round_id", "model_name", "version", "member_snapshot", "cluster_snapshot",
                   "cleaning_job_id", "cleaning_snapshot", "learning", "base_parameters",
-                  "base_checksum", "space_checksum")
+                  "base_checksum", "space_checksum", "base_model_b64")
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -144,12 +145,16 @@ def build_request(entry: TrainingRound) -> dict:
 
 
 def submit(entry: TrainingRound) -> int:
-    round_dir = _exchange_dir() / entry.round_id
+    return submit_dir(_exchange_dir() / entry.round_id, build_request(entry))
+
+
+def submit_dir(round_dir: Path, payload: dict) -> int:
+    """교환 폴더에 request.json·FAB 원본을 쓰고 `flwr run` 1회 제출 (학습 라운드·정제 전달 공용)."""
     round_dir.mkdir(parents=True, exist_ok=True)
     (round_dir / "result.json").unlink(missing_ok=True)  # 이전 시도의 결과를 이번 결과로 오인하지 않음
     request = round_dir / "request.json"
     temporary = request.with_suffix(".pending")
-    temporary.write_bytes(protocol.encoded(build_request(entry)))
+    temporary.write_bytes(protocol.encoded(payload))
     os.replace(temporary, request)
     _stage_app(round_dir / "app")
     payload = _cli("run", str(round_dir / "app"), CONNECTION,
@@ -176,7 +181,9 @@ def _finish(entry: TrainingRound, status: str, details: str) -> None:
     result = _read_result(entry.round_id)
     if status == "finished:completed" and result and result.get("status") == "completed":
         try:
-            if not _aggregate_matches(result["leaves"], result["aggregate"]):
+            # XGBoost는 백엔드가 원기여 새 나무로 모델을 직접 이어 붙이므로 서버 집계 대조가 없다
+            if not protocol.is_xgb(build_request(entry)) and not _aggregate_matches(
+                    result["leaves"], result["aggregate"]):
                 raise ValueError("Flower 집계 가중치가 원기여 표본 가중 평균과 허용오차 밖에서 다릅니다")
             training_round_service.complete_external_round(entry.round_id, result["leaves"])
             logger.info("Flower 라운드 %s 완료 (run %s)", entry.round_id, entry.flower_run_id)
@@ -258,7 +265,19 @@ def _submit_next(waiting: list[TrainingRound]) -> str | None:
 
 
 def tick() -> list[str]:
-    """스케줄러 tick: 진행 중 실행 점검 → 비어 있으면 다음 라운드 1개 제출. 처리한 라운드 ID 반환."""
+    """스케줄러 tick: 정제 전달(기본 flower) → 학습 라운드 순. 처리한 정제 작업·라운드 ID 반환."""
+    from services import flower_cleaning  # 순환 import 회피 (flower_cleaning이 이 모듈의 제출 함수를 쓴다)
+
+    try:
+        cleaned = flower_cleaning.tick()
+    except (FlowerCliError, ValueError) as exc:
+        logger.warning("Flower 정제 전달 실패(다음 tick 재시도): %s", exc)
+        cleaned = []
+    return cleaned + _tick_rounds()
+
+
+def _tick_rounds() -> list[str]:
+    """진행 중 학습 실행 점검 → 비어 있으면 다음 라운드 1개 제출."""
     rounds = [r for r in training_round_service.list_rounds(status="open") if r.engine == "flower"]
     if not rounds:
         return []

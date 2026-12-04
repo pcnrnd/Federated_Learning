@@ -1,6 +1,8 @@
 """모델 레지스트리 서비스 (SemVer 기반)"""
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from datetime import datetime, timezone
 from functools import wraps
@@ -87,8 +89,8 @@ def register_model(request: ModelRegisterRequest) -> ModelEntry:
         )
 
     metadata = dict(request.metadata)
-    if request.framework == "ridge":
-        metadata.update(_ridge_metadata(request))
+    if request.framework in ("ridge", "xgboost"):
+        metadata.update(_ridge_metadata(request) if request.framework == "ridge" else _xgb_metadata(request))
         from services.training_model_service import assert_version_binding
         assert_version_binding(request.name, request.version, metadata["result_id"])
         if any(entry.metadata.get("result_id") == metadata["result_id"] for entry in list_models()):
@@ -168,6 +170,79 @@ def _ridge_metadata(request):
                 result_id=artifact.manifest["source_result"]["result_id"],
                 derived_from_round_id=artifact.manifest["source_result"]["round_id"],
                 features=list(artifact.features), target=artifact.target, format="ridge-v1")
+
+
+XGBOOST_VERSION = "3.2.0"
+PREDICT_TOLERANCE = 1e-6
+PROBE_ROWS = 64
+
+
+def _xgb_result(round_id):
+    """완료 라운드의 xgb-bagging-v1 결과와 모델 바이트(X4 약속 check_xgb_result로 검사)."""
+    from services import training_round_service
+    from silo_sdk.training_protocol import check_xgb_result
+
+    entry = training_round_service.get_round(round_id)
+    if entry.status != "completed" or not entry.result:
+        raise HTTPException(status_code=409, detail="영속 준비된 학습 결과가 없습니다")
+    try:
+        return entry.result, check_xgb_result(entry.result)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=f"XGBoost 학습 결과 무결성 불일치: {exc}") from exc
+
+
+def xgb_tree_stats(raw: bytes) -> dict:
+    """나무·잎·분기 수(D27). 잎은 왼쪽 자식이 -1인 노드다."""
+    trees = json.loads(raw)["learner"]["gradient_booster"]["model"]["trees"]
+    leaves = sum(sum(1 for child in tree["left_children"] if child == -1) for tree in trees)
+    nodes = sum(len(tree["left_children"]) for tree in trees)
+    return {"num_trees": len(trees), "num_leaves": leaves, "num_splits": nodes - leaves}
+
+
+def xgb_predict_gap(file_bytes: bytes, result_bytes: bytes) -> float:
+    """등록 파일과 학습 결과 모델을 xgboost 3.2.0으로 각각 열어 같은 입력의 예측 차 최댓값."""
+    import numpy as np
+    import xgboost as xgb
+
+    if xgb.__version__ != XGBOOST_VERSION:
+        raise HTTPException(status_code=409, detail=f"xgboost {XGBOOST_VERSION}으로만 다시 열 수 있습니다")
+    boosters = []
+    for raw in (file_bytes, result_bytes):
+        booster = xgb.Booster()
+        booster.load_model(bytearray(raw))
+        boosters.append(booster)
+    rows = np.random.default_rng(0).normal(size=(PROBE_ROWS, boosters[0].num_features()))
+    probe = xgb.DMatrix(rows, feature_names=boosters[0].feature_names)
+    try:
+        return float(np.max(np.abs(boosters[0].predict(probe) - boosters[1].predict(probe))))
+    except ValueError:  # 특성 수·이름이 다른 모델
+        return float("inf")
+
+
+def _xgb_metadata(request):
+    """결과 결속: 라운드 결과의 model_sha256 = 등록 파일 sha256, 3.2.0 예측 대조, 나무·잎·분기 수."""
+    round_id, result_id = request.metadata.get("round_id"), request.metadata.get("result_id")
+    if not round_id or not result_id:
+        raise HTTPException(status_code=422, detail="xgboost 등록에는 metadata.round_id·result_id가 필요합니다")
+    result, result_bytes = _xgb_result(round_id)
+    if result.get("result_id") != result_id:
+        raise HTTPException(status_code=409, detail="등록 요청과 학습 결과의 result_id 불일치")
+    try:
+        file_bytes = Path(request.weights_path).read_bytes()
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail="XGBoost 모델 파일을 읽을 수 없습니다") from exc
+    model_sha256 = hashlib.sha256(file_bytes).hexdigest()
+    if model_sha256 != result["model_sha256"]:
+        raise HTTPException(status_code=409, detail="모델 파일 sha256이 학습 결과 model_sha256과 다릅니다")
+    gap = xgb_predict_gap(file_bytes, result_bytes)
+    if gap > PREDICT_TOLERANCE:
+        raise HTTPException(status_code=409, detail="다시 연 모델의 예측이 학습 결과와 다릅니다")
+    learning = result.get("learning") or {}
+    return dict(result_id=result_id, derived_from_round_id=round_id, model_sha256=model_sha256,
+                base_checksum=result.get("base_checksum"), format=result["format"],
+                features=list(learning.get("features") or result.get("features") or []),
+                target=learning.get("target") or result.get("target"), num_class=learning.get("num_class"),
+                xgboost_version=XGBOOST_VERSION, predict_gap=gap, **xgb_tree_stats(file_bytes))
 
 
 def _check_references(name, version):

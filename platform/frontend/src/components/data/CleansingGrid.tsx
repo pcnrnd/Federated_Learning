@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatNumber } from '@/lib/format'
+import { cachedStepCatalog, counterLabel, loadStepCatalog, type StepCatalogEntry } from '@/lib/recipes'
+import { resolveUiDataMode } from '@/lib/uiMode'
+import { useSimulationStore } from '@/store/useSimulationStore'
 import type { SiloData } from '@/types/simulation'
 
 interface CleansingGridProps {
@@ -24,26 +27,25 @@ const SHARD_STATE_META: Record<
   failed: { label: '실패', cls: 'dep-state-failed' },
 }
 
-/**
- * `<step>.<항목>.<세부>` 형태의 카운터 키를 `.` 경계마다 줄바꿈 기회(<wbr>)와 함께 렌더링한다.
- * 표시 문자열은 그대로이고, 좁은 카드에서 긴 키가 카드 밖으로 밀려 잘리는 것만 막는다.
- */
-function CounterKey({ name }: { name: string }) {
-  const parts = name.split('.')
-  return (
-    <>
-      {parts.map((part, i) => (
-        <span key={i}>
-          {i > 0 && (
-            <>
-              .<wbr />
-            </>
-          )}
-          {part}
-        </span>
-      ))}
-    </>
-  )
+/** 정제 단계 설명표(실서버에서 한 번 받아 기억). 없으면 빈 표라 이름은 '단계 건수'로만 보인다. */
+function useStepCatalog(): StepCatalogEntry[] {
+  const [catalog, setCatalog] = useState<StepCatalogEntry[]>(cachedStepCatalog)
+  const mode = resolveUiDataMode(useSimulationStore((state) => state.mockEnabled))
+  useEffect(() => {
+    if (mode !== 'live') return
+    let live = true
+    loadStepCatalog()
+      .then((entries) => {
+        if (live) setCatalog(entries)
+      })
+      .catch(() => {
+        // 설명표가 없으면(데모·연결 끊김) 단계 코드를 보이지 않도록 일반 이름을 쓴다
+      })
+    return () => {
+      live = false
+    }
+  }, [mode])
+  return catalog
 }
 
 /** 접힌 상태에서 보여 줄 카운터 칩 수 — 카드·표 행 높이를 제한한다 */
@@ -55,15 +57,16 @@ export const COUNTER_PREVIEW_LIMIT = 8
  */
 export function CounterList({ counters }: { counters: Record<string, number> }) {
   const [expanded, setExpanded] = useState(false)
+  const catalog = useStepCatalog()
   const entries = Object.entries(counters)
   if (entries.length === 0) return <span className="cleanse-counter-empty">—</span>
   const hidden = entries.length - COUNTER_PREVIEW_LIMIT
   const visible = expanded || hidden <= 0 ? entries : entries.slice(0, COUNTER_PREVIEW_LIMIT)
   return (
-    <div className="cleanse-counters" title="정제 step별 적용 건수">
+    <div className="cleanse-counters" title="정제 단계별 적용 건수">
       {visible.map(([step, n]) => (
         <span key={step} className="cleanse-counter">
-          <CounterKey name={step} /> {formatNumber(n)}
+          {counterLabel(catalog, step)} {formatNumber(n)}
         </span>
       ))}
       {hidden > 0 && (

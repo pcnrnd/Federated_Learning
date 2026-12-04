@@ -3,17 +3,9 @@ import { Pager, usePaged } from '@/components/common/Pager'
 import { formatNumber } from '@/lib/format'
 import { useDataStore } from '@/store/useDataStore'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
-import type { CleaningJobStatus } from '@/types/simulation'
+import { CLEANING_STATUS_LABEL, ROUND_STATUS_LABEL, TRAINING_JOB_STATUS_LABEL, roundName, roundNumbers, roundStart } from '@/lib/screenLabels'
 import { CounterList } from './CleansingGrid'
 import { LiveRoundResult } from './LiveTrainingScheduler'
-
-const CLEANING_STATUS: Record<CleaningJobStatus, string> = {
-  pending: '대기',
-  running: '진행중',
-  completed: '완료',
-  partial: '부분 실패',
-  failed: '실패',
-}
 
 /** 접힌 결과 블록 — 드리프트 설정 패널과 같은 제목·셰브런 톤 */
 function ResultBlock({ title, children }: { title: string; children: ReactNode }) {
@@ -39,10 +31,11 @@ export function PipelineLiveResults() {
   const rounds = useLiveTrainingStore((s) => s.rounds)
   const pending = useLiveTrainingStore((s) => s.pending)
   const mutate = useLiveTrainingStore((s) => s.mutate)
+  const numbers = roundNumbers(rounds)
 
   const blocks: ReactNode[] = [
     ...cleaningJobs.map((job) => (
-      <ResultBlock key={`c:${job.jobId}`} title={`정제 ${job.jobId} · ${CLEANING_STATUS[job.status]} · ${job.progress ?? 0}%`}>
+      <ResultBlock key={`c:${job.jobId}`} title={`정제 ${job.jobId} · ${CLEANING_STATUS_LABEL[job.status]} · ${job.progress ?? 0}%`}>
         <p className="desc">
           {job.recipe} · {job.datasetLabel} · 입력 {formatNumber(job.totalRowsIn)} → 출력 {formatNumber(job.totalRowsOut)}
         </p>
@@ -81,7 +74,7 @@ export function PipelineLiveResults() {
       </ResultBlock>
     )),
     ...trainingJobs.map((job) => (
-      <ResultBlock key={`t:${job.job_id}`} title={`학습 ${job.job_id} · ${job.status} · ${job.rounds_completed}/${job.max_rounds}`}>
+      <ResultBlock key={`t:${job.job_id}`} title={`학습 ${job.job_id} · ${TRAINING_JOB_STATUS_LABEL[job.status]} · ${job.rounds_completed}/${job.max_rounds}`}>
         {job.error && <p className="text-red">{job.error}</p>}
         {job.status === 'active' || job.status === 'paused' ? (
           <div className="silo-group-actions">
@@ -112,10 +105,10 @@ export function PipelineLiveResults() {
       </ResultBlock>
     )),
     ...rounds.map((round) => (
-      <ResultBlock key={`r:${round.round_id}`} title={`라운드 ${round.round_id} · ${round.status} · 표본 ${round.total_samples}`}>
+      <ResultBlock key={`r:${round.round_id}`} title={`${roundName(round, numbers)} · ${ROUND_STATUS_LABEL[round.status]} · 표본 ${round.total_samples}`}>
         {round.error && <p className="text-red">{round.error}</p>}
         <p className="desc">
-          초기 모델: {round.base_checksum ?? '기존 학습 경로'} · 이전 라운드: {round.parent_round_id ?? '최초'}
+          시작 모델: {roundStart(round, numbers)}
         </p>
         <LiveRoundResult round={round} />
       </ResultBlock>

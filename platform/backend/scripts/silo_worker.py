@@ -774,6 +774,18 @@ def main(argv: list[str]) -> None:
                          args.poll_interval, args.concurrency, args.max_cycles)
     continuous.set_defaults(func=run_clean_loop)
 
+    flower = sub.add_parser("clean-flower", help="Flower 정제 요청(전달 폴더) 처리기")
+    flower.add_argument("--silo-id", required=True)
+    flower.add_argument("--data-dir", default=DEFAULT_DATA_DIR)
+    flower.add_argument("--inbox", help="전달 폴더 (기본 FED_CLEANING_INBOX 또는 /srv/flower-inbox)")
+    flower.add_argument("--poll-interval", type=float, default=2)
+    flower.add_argument("--max-cycles", type=int, default=0)
+    def run_clean_flower(args):
+        from silo_sdk import cleaning_handoff, cleaning_flower_runner
+        cleaning_flower_runner.run_with_signals(args.inbox or cleaning_handoff.inbox_dir(), args.data_dir,
+                                                args.silo_id, args.poll_interval, args.max_cycles)
+    flower.set_defaults(func=run_clean_flower)
+
     live = sub.add_parser("live-loop", help="보존 정제 출력으로 전역 피드백 ridge/실제 HTTP 계층 학습")
     live.add_argument("--central", required=True)
     live.add_argument("--silo-id", required=True)

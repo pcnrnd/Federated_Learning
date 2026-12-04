@@ -212,3 +212,31 @@ def tick() -> list[str]:
             jobs._save(clone)
             changed_ids.append(next_id)
     return changed_ids
+
+
+def apply_flower_reply(reply: dict) -> CleaningJob:
+    """Flower query.clean 회신(cleaning_messages.parse_reply 결과) → 기존 몫 보고 검증·실패 모델.
+
+    재시도 여부는 회신의 retryable(약속의 재시도 가능 오류 코드)을 따르고 횟수는 max_attempts다.
+    성공 회신의 규칙 지문이 작업이 고정한 지문과 다르면 재시도 없는 실패(recipe_hash_mismatch)다.
+    """
+    if reply.get("dry_run"):
+        raise HTTPException(status_code=422, detail="시험 실행 회신은 몫 보고로 넣지 않습니다")
+    job = jobs.get_job(reply["job_id"])
+    if reply.get("generation") != job.generation:
+        raise HTTPException(status_code=409, detail="이전 세대 정제 회신")
+    shard = owned(job, reply["shard_index"], reply["silo_id"])
+    error, retryable = None, False
+    if reply["status"] == "failed":
+        error, retryable = str(reply.get("error")), bool(reply.get("retryable"))
+    elif job.recipe_hash and reply.get("recipe_hash") != job.recipe_hash:
+        error = "recipe_hash_mismatch"
+    stamp = now().isoformat()
+    fields = {} if error else {k: reply.get(k) for k in (
+        "output_id", "output_hash", "source_hash", "recipe_hash", "schema_fingerprint")}
+    return report(ShardReport(
+        job_id=job.job_id, shard_index=shard.shard_index, silo_id=shard.silo_id,
+        rows_in=0 if error else reply["rows_in"], rows_out=0 if error else reply["rows_out"],
+        step_counters={} if error else reply["step_counters"],
+        started_at=shard.started_at or stamp, completed_at=stamp, error=error,
+        attempt_id=reply["attempt_id"], retryable=retryable, **fields))

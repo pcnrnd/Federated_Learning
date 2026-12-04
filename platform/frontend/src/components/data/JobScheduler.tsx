@@ -54,7 +54,10 @@ export function JobScheduler() {
   const mutate = useLiveTrainingStore((s) => s.mutate)
   const observe = useLiveTrainingStore((s) => s.observe)
 
-  const [showForm, setShowForm] = useState(false)
+  // 정제 규칙 화면의 '이 규칙으로 정제 예약'으로 왔으면 등록 폼을 연 채로 시작한다(한 번만)
+  const [showForm, setShowForm] = useState(() => useDataStore.getState().cleaningPrefill)
+  const clearCleaningPrefill = useDataStore((s) => s.clearCleaningPrefill)
+  useEffect(() => clearCleaningPrefill(), [clearCleaningPrefill])
 
   useEffect(() => {
     if (mode !== 'live') return

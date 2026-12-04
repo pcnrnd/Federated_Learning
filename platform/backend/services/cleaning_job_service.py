@@ -94,8 +94,8 @@ def _create_job(request: CleaningJobCreate) -> CleaningJob:
     for dependency in request.depends_on:
         get_job(dependency)
 
-    # 레시피 + 그룹 사전 검증
-    cleaning_recipe_service.get_recipe(request.recipe_name, request.recipe_version)
+    # 레시피 + 그룹 사전 검증. 작업은 생성 때 규칙 지문을 고정한다(사일로가 실행 전 대조)
+    recipe_hash = cleaning_recipe_service.pinned_hash(request.recipe_name, request.recipe_version)
     group = silo_group_service.get_group(request.group_id)
     if not group.member_node_ids:
         raise HTTPException(
@@ -125,6 +125,7 @@ def _create_job(request: CleaningJobCreate) -> CleaningJob:
         job_id=request.job_id,
         recipe_name=request.recipe_name,
         recipe_version=request.recipe_version,
+        recipe_hash=recipe_hash,
         group_id=request.group_id,
         dataset_label=request.dataset_label,
         status="pending",

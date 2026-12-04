@@ -10,8 +10,8 @@ version = "1.0.0"
 description = "Federated platform engine=flower round (live ridge, shared silo_sdk)"
 license = { file = "LICENSE" }
 requires-python = ">=3.11,<4"
-# fab-format-version 1은 ">=" 하한 필요. 런타임 설치는 꺼 두고(이미지에 1.41.0 고정) 범위로만 표기
-dependencies = ["flwr>=1.41.0,<1.42.0"]
+# fab-format-version 1은 하한 필요. 런타임 설치는 꺼 두고(이미지에 flwr 1.41.0·xgboost-cpu 3.2.0 고정) 표기만
+dependencies = ["flwr>=1.41.0,<1.42.0", "xgboost-cpu==3.2.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["flower_app", "silo_sdk"]

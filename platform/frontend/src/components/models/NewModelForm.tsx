@@ -7,6 +7,7 @@ import {
   resolveUiDataMode,
   UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
+import { resultKind, roundName, roundNumbers } from '@/lib/screenLabels'
 import { MODEL_PROJECTS, useModelStore } from '@/store/useModelStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
 import type { Algorithm } from '@/types/simulation'
@@ -186,7 +187,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
       </div>
 
       <details className="parity-advanced-section">
-        <summary>실서버 등록 원본 · 결과/artifact</summary>
+        <summary>등록 원본 · 학습 결과 또는 저장 파일</summary>
         <div className="model-form-grid">
           <div className="control-group">
             <label htmlFor="live-model-source">등록 원본</label>
@@ -198,7 +199,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               onChange={(event) => patchLive({ mode: event.target.value as 'training' | 'artifact' })}
             >
               <option value="training">완료된 실제 학습 결과</option>
-              <option value="artifact">저장된 ridge artifact</option>
+              <option value="artifact">저장된 학습 결과 파일</option>
             </select>
           </div>
           <div className="control-group">
@@ -212,7 +213,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               <option value="">실제 결과를 선택하세요</option>
               {results.map((round) => (
                 <option key={round.round_id} value={round.round_id}>
-                  {round.round_id} · {round.result?.result_id}
+                  {roundName(round, roundNumbers(results))}{resultKind(round)}
                 </option>
               ))}
             </select>
@@ -226,7 +227,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
             </button>
           </div>
           <div className="control-group">
-            <label htmlFor="live-model-name">모델 이름 (artifact)</label>
+            <label htmlFor="live-model-name">모델 이름</label>
             <input
               id="live-model-name"
               className="model-input"
@@ -236,7 +237,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
             />
           </div>
           <div className="control-group">
-            <label htmlFor="live-model-weights">weights.json 경로</label>
+            <label htmlFor="live-model-weights">학습 결과 파일 위치</label>
             <input
               id="live-model-weights"
               className="model-input"

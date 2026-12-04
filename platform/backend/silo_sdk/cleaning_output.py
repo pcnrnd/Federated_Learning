@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Callable
 
-from . import synthetic
+from . import hdfs
 from .cleaning import apply_recipe
 from .integration import load_sources, schema_fingerprint
 
@@ -27,6 +27,28 @@ def output_path(data_dir: str, identity: str) -> Path:
     return Path(data_dir) / ".cleaned" / identity
 
 
+def local_file(data_dir: str, name: str) -> Path:
+    """사일로 데이터 폴더의 `<name>.csv` 또는 `<name>.json`(csv 우선)."""
+    if not name or Path(name).name != name or name in (".", ".."):
+        raise ValueError("로컬 데이터셋 이름이 유효하지 않습니다")
+    path = next((Path(data_dir) / f"{name}{suffix}" for suffix in (".csv", ".json")
+                 if (Path(data_dir) / f"{name}{suffix}").is_file()), None)
+    if path is None:
+        raise FileNotFoundError("지정한 사일로 로컬 데이터셋이 없습니다")
+    return path
+
+
+def source_paths(data_dir: str, job: dict, recipe: dict) -> dict[str, Path]:
+    """정제 입력 원천. 매핑 규칙은 매핑표의 원천 이름마다 같은 이름의 파일을 읽는다.
+
+    합성 원천(period_a.csv·records.json 등)과 학생건강 원천(body_elementary.csv 등) 모두
+    `<원천 이름>.csv|.json`이라 원천 목록을 실행기에 고정하지 않는다.
+    """
+    if recipe.get("mapping"):
+        return {name: local_file(data_dir, name) for name in recipe["mapping"].get("sources", {})}
+    return {"rows": local_file(data_dir, job["dataset_label"])}
+
+
 def execute(data_dir: str, silo_id: str, job: dict, shard: dict, recipe: dict,
             progress: Callable[[int, int, str], None] | None = None) -> dict:
     identity = digest(encoded([job["job_id"], job.get("generation", 0),
@@ -44,17 +66,7 @@ def execute(data_dir: str, silo_id: str, job: dict, shard: dict, recipe: dict,
     os.close(lock)
     inputs_dir = destination / "inputs"
     inputs_dir.mkdir(exist_ok=True)
-    if recipe.get("mapping"):
-        original = {name: Path(data_dir) / filename for name, filename in synthetic.SOURCE_FILES.items()}
-    else:
-        label = job["dataset_label"]
-        if Path(label).name != label or label in (".", ".."):
-            raise ValueError("로컬 데이터셋 이름이 유효하지 않습니다")
-        path = next((Path(data_dir) / f"{label}{suffix}" for suffix in (".csv", ".json")
-                     if (Path(data_dir) / f"{label}{suffix}").is_file()), None)
-        if path is None:
-            raise FileNotFoundError("지정한 사일로 로컬 데이터셋이 없습니다")
-        original = {"rows": path}
+    original = source_paths(data_dir, job, recipe)
     # 실행용 읽기는 fixture 생성과 분리. 부분 원천을 만들거나 덮어쓰지 않는다.
     contents = {name: path.read_bytes() for name, path in original.items()}
     hashes = {name: digest(content) for name, content in contents.items()}
@@ -82,6 +94,7 @@ def execute(data_dir: str, silo_id: str, job: dict, shard: dict, recipe: dict,
         "recipe_name": job.get("recipe_name"), "recipe_version": job.get("recipe_version")}
     (destination / "recipe.json").write_bytes(encoded(recipe))
     (destination / "rows.json").write_bytes(output)
+    hdfs.store(destination, output, manifest["output_hash"])  # FED_HDFS_URL 있을 때만, 다시 읽어 대조
     temporary = destination / "manifest.pending"
     temporary.write_bytes(encoded(manifest))
     os.replace(temporary, manifest_path)  # 성공 marker는 전체 출력 저장 뒤 원자적으로 보인다.

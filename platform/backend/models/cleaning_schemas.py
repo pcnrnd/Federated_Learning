@@ -40,6 +40,53 @@ Fingerprint = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 ColumnType = Literal["str", "int", "float", "bool"]
 
 
+StepGroup = Literal["integration", "basic"]
+# 매개변수 형식 — 열·표 이름(하나·목록), 매핑표 원천 이름(하나·목록), 숫자, 글자, 허용값 중 하나
+StepParamType = Literal[
+    "column", "columns", "table", "tables", "source", "sources", "number", "text", "choice"
+]
+
+
+class StepParamChoice(BaseModel):
+    """허용값 하나 — 저장 값과 화면 표기"""
+
+    value: str
+    label: str
+
+
+class StepParamSpec(BaseModel):
+    """단계 매개변수 하나의 설명 — 화면 폼과 서버 검사가 같은 표를 쓴다"""
+
+    name: str
+    label: str
+    type: StepParamType
+    required: bool
+    default: Any = None
+    allowed: list[StepParamChoice] | None = None
+    description: str = ""
+
+
+class StepCounterSpec(BaseModel):
+    """보고 건수 하나 — key의 {source}·{reason} 자리는 실제 원천·사유 이름으로 바뀐다"""
+
+    key: str
+    label: str
+
+
+class StepCatalogEntry(BaseModel):
+    """GET /api/cleaning-recipes/steps 항목 — 덱 7쪽 정제 단계 14종 중 하나"""
+
+    type: StepType
+    label: str
+    group: StepGroup
+    group_label: str
+    summary: str
+    needs_mapping: bool
+    params: list[StepParamSpec]
+    report_label: str
+    counters: list[StepCounterSpec]
+
+
 class CleaningStep(BaseModel):
     """레시피의 단일 정제 단계 — 메타데이터만 (실제 적용은 사일로 SDK)"""
 
@@ -130,6 +177,30 @@ class CleaningRecipeRequest(BaseModel):
         return v
 
 
+class DryRunRequest(BaseModel):
+    """시험 실행 요청 — 규칙을 그룹 사일로에서 저장 없이 돌려 단계별 건수만 받는다"""
+
+    group_id: str = Field(..., min_length=1)
+    dataset_label: str = Field(..., min_length=1)
+
+
+class DryRunSilo(BaseModel):
+    """사일로 하나의 시험 실행 건수 — 1~9건은 -1로 가린다. 행 단위 값은 없다"""
+
+    silo_id: str
+    status: Literal["completed", "failed", "no_reply"]
+    rows_in: int | None = None
+    rows_out: int | None = None
+    step_counters: dict[str, int] = Field(default_factory=dict)
+    error: str | None = None
+
+
+class DryRunResult(BaseModel):
+    dry_run_id: str
+    status: Literal["running", "completed", "failed"]
+    silos: list[DryRunSilo] = Field(default_factory=list)
+
+
 class CleaningRecipe(BaseModel):
     name: str
     version: str
@@ -137,6 +208,15 @@ class CleaningRecipe(BaseModel):
     steps: list[CleaningStep]
     created_at: str
     mapping: CleaningMapping | None = None
+
+
+class RegisteredRecipe(CleaningRecipe):
+    """목록·등록 응답 — 등록 때 중앙이 만든 규칙 지문을 함께 싣는다.
+
+    단일 조회 본문은 지문 대상 그대로라 recipe_hash를 싣지 않는다(사일로가 그 본문으로 다시 계산).
+    """
+
+    recipe_hash: Fingerprint
 
 
 class CleaningExecutionOptions(BaseModel):
@@ -211,6 +291,7 @@ class CleaningJob(CleaningExecutionOptions):
     job_id: str
     recipe_name: str
     recipe_version: str
+    recipe_hash: Fingerprint | None = None  # 생성 때 고정한 규칙 지문 (이전 작업은 없음)
     group_id: str
     dataset_label: str
     status: JobStatus
@@ -226,6 +307,8 @@ class CleaningJob(CleaningExecutionOptions):
     generation: int = 0
     blocked_reason: str | None = None
     events: list[dict[str, str]] = Field(default_factory=list)
+    flower_run_id: int | None = None  # Flower 정제 전달 실행(진행 중일 때만)
+    flower_submitted_at: str | None = None
 
 
 class ShardReport(BaseModel):

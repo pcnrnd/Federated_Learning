@@ -70,11 +70,58 @@ export function apiErrorMessage(path: string, status: number, body: string): str
 // Pydantic input/context에는 입력한 env 값이 포함될 수 있으므로 배포 계열 응답 본문은 콘솔에도 남기지 않는다.
 const BODY_REDACTED_PREFIXES = ['/api/deployments', '/api/serving-routes', '/api/shadow-deployments']
 
-async function failedResponse(method: string, path: string, res: Response): Promise<Error> {
+export interface CleaningErrorHint {
+  stepType: string | null
+  field: string
+}
+
+/** 서버가 거절한 요청. status로 이름·버전 중복(409)을 칸에 붙이고, 화면에는 message만 쓴다. */
+export class ApiStatusError extends Error {
+  readonly status: number
+  readonly hints: readonly CleaningErrorHint[]
+
+  constructor(status: number, message: string, hints: readonly CleaningErrorHint[] = []) {
+    super(message)
+    this.name = 'ApiStatusError'
+    this.status = status
+    this.hints = hints
+  }
+}
+
+/** 정제 규칙 저장 오류에서 단계와 칸 이름만 뽑는다. 화면 문구로 쓰지 않는다. */
+export function cleaningErrorHints(body: string): CleaningErrorHint[] {
+  let detail: unknown
+  try {
+    detail = (JSON.parse(body) as { detail?: unknown } | null)?.detail
+  } catch {
+    return []
+  }
+  if (typeof detail === 'string') return hintsFromDetail(detail)
+  if (!Array.isArray(detail)) return []
+  return detail.flatMap((item) => {
+    const loc = (item as { loc?: unknown })?.loc
+    if (!Array.isArray(loc)) return []
+    const names = loc.filter((part): part is string => typeof part === 'string' && part !== 'body')
+    const field = names[names.length - 1]
+    return field ? [{ stepType: null, field }] : []
+  })
+}
+
+function hintsFromDetail(detail: string): CleaningErrorHint[] {
+  const stepType = detail.match(/^'([A-Za-z0-9_]+)'/)?.[1] ?? null
+  const missing = detail.match(/누락 필수 파라미터:\s*\[([^\]]*)\]/)
+  if (missing?.[1]) {
+    return [...missing[1].matchAll(/'([^']+)'/g)].map((match) => ({ stepType, field: match[1] ?? '' })).filter((hint) => hint.field)
+  }
+  if (detail.includes('매핑표')) return [{ stepType, field: 'mapping' }]
+  return []
+}
+
+async function failedResponse(method: string, path: string, res: Response): Promise<ApiStatusError> {
   const body = await res.text().catch(() => '')
   const logged = BODY_REDACTED_PREFIXES.some((prefix) => path.startsWith(prefix)) ? '(본문 생략)' : body
   console.error(`[api] ${method} ${path} → HTTP ${res.status}`, logged)
-  return new Error(apiErrorMessage(path, res.status, body))
+  return new ApiStatusError(res.status, apiErrorMessage(path, res.status, body), cleaningErrorHints(body))
 }
 
 async function request(method: string, path: string, init: RequestInit): Promise<Response> {
@@ -226,6 +273,8 @@ export interface RidgeResultApi {
   format: string
   features: string[] | null
   target: string | null
+  // XGBoost 결과: parameters는 비고 parameter_dim = 나무 수, 모델 파일 sha256
+  model_sha256?: string | null
 }
 
 export interface TrainingJobApi {
@@ -345,6 +394,108 @@ export interface CleaningJobApi {
   generation?: number
   partitions?: number
   events?: Array<{ event_id: string; message: string; at: string; kind: string }>
+}
+
+// --- 정제 규칙 (목록·버전·단건·등록) ----------------------------------------
+
+export interface CleaningStepApi {
+  type: string
+  params: Record<string, unknown>
+}
+
+export interface CleaningRecipeApi {
+  name: string
+  version: string
+  description: string
+  steps: CleaningStepApi[]
+  created_at: string
+  mapping?: Record<string, unknown> | null
+}
+
+export interface CleaningRecipeWriteApi {
+  name: string
+  version: string
+  description: string
+  steps: CleaningStepApi[]
+  mapping?: Record<string, unknown>
+}
+
+/** 등록된 정제 규칙을 모두 가져온다. 버전마다 한 행이다. */
+export function listCleaningRecipes(): Promise<CleaningRecipeApi[]> {
+  return apiGet<CleaningRecipeApi[]>('/api/cleaning-recipes')
+}
+
+/** 한 규칙의 버전 목록을 가져온다. 경로는 이름 그대로 인코딩한다. */
+export function listCleaningRecipeVersions(name: string): Promise<CleaningRecipeApi[]> {
+  return apiGet<CleaningRecipeApi[]>(`/api/cleaning-recipes/${encodeURIComponent(name)}/versions`)
+}
+
+/** 이름과 버전이 가리키는 규칙 한 건을 가져온다. */
+export function getCleaningRecipe(name: string, version: string): Promise<CleaningRecipeApi> {
+  return apiGet<CleaningRecipeApi>(
+    `/api/cleaning-recipes/${encodeURIComponent(name)}/${encodeURIComponent(version)}`,
+  )
+}
+
+/** 새 이름·버전으로 규칙을 등록한다. 같은 이름과 버전이 있으면 409다. */
+export function registerCleaningRecipe(body: CleaningRecipeWriteApi): Promise<CleaningRecipeApi> {
+  return apiPost<CleaningRecipeApi>('/api/cleaning-recipes', body)
+}
+
+export interface StepParamApi {
+  name: string
+  label: string
+  type: string
+  required: boolean
+  default: unknown
+  allowed: { value: string; label: string }[] | null
+  description?: string
+}
+
+export interface StepCatalogApi {
+  type: string
+  label: string
+  group: string
+  group_label: string
+  summary: string
+  needs_mapping: boolean
+  params: StepParamApi[]
+  report_label: string
+  counters: { key: string; label: string }[]
+}
+
+/** 정제 단계 설명표. 화면은 이름과 설정 칸만 쓰고 나머지 필드는 저장에 쓰지 않는다. */
+export function listCleaningSteps(): Promise<StepCatalogApi[]> {
+  return apiGet<StepCatalogApi[]>('/api/cleaning-recipes/steps')
+}
+
+export interface DryRunSiloApi {
+  silo_id: string
+  status: 'completed' | 'failed' | 'no_reply'
+  rows_in: number | null
+  rows_out: number | null
+  step_counters: Record<string, number>
+  error: string | null
+}
+
+export interface DryRunApi {
+  dry_run_id: string
+  status: 'running' | 'completed' | 'failed'
+  silos: DryRunSiloApi[]
+}
+
+function dryRunPath(name: string, version: string): string {
+  return `/api/cleaning-recipes/${encodeURIComponent(name)}/${encodeURIComponent(version)}/dry-runs`
+}
+
+/** 규칙을 그룹 사일로에서 저장 없이 시험 실행한다. 사일로는 단계별 건수만 돌려준다. */
+export function startCleaningDryRun(name: string, version: string, groupId: string, datasetLabel: string): Promise<DryRunApi> {
+  return apiPost<DryRunApi>(dryRunPath(name, version), { group_id: groupId, dataset_label: datasetLabel })
+}
+
+/** 시험 실행 결과. 1~9건은 -1로 가려서 온다. */
+export function getCleaningDryRun(name: string, version: string, dryRunId: string): Promise<DryRunApi> {
+  return apiGet<DryRunApi>(`${dryRunPath(name, version)}/${encodeURIComponent(dryRunId)}`)
 }
 
 // --- 시각화 5종 (/api/visualizations · 기준 분포 목록) -------------------------

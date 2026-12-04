@@ -29,6 +29,10 @@ x-silo-env: &silo-env
   FED_CLEANING_AUTOSTART: ${FED_CLEANING_AUTOSTART:-1} # 예약 정제 pull worker
   FED_TRAINING_AUTOSTART: ${FED_TRAINING_AUTOSTART:-1} # live ridge/child HTTP worker
   FED_TRAINING_PORT: 8081 # fed-net 내부 HTTP 전용. host 포트를 공개하지 않는다.
+  FED_CLEANING_INBOX: /srv/flower-inbox # Flower 정제 전달 폴더 (SuperNode와 같은 볼륨·경로)
+  FED_HDFS_AUTOSTART: ${FED_HDFS_AUTOSTART:-0} # 1이면 사일로 안 HDFS(NameNode·DataNode) 기동. 기본 끔
+  FED_HDFS_URL: ${FED_HDFS_URL:-} # 정제 출력을 쓸 WebHDFS 주소. 비면 사일로 볼륨에만 쓴다
+  FED_CLEANING_TRANSPORT: ${FED_CLEANING_TRANSPORT:-flower} # flower: clean-flower만, rest: clean-loop만 (중앙과 같은 값)
 x-silo-env-1: &silo-env-1
   <<: *silo-env
   FED_SILO_ID: silo-1
@@ -63,6 +67,8 @@ services:
       FED_STORAGE: ${FED_STORAGE:-yaml}
       # 라운드 자동 집계/잡 진행 tick 간격(초) — 연속 라운드 실측 시 단축 가능
       FED_SCHEDULER_INTERVAL: ${FED_SCHEDULER_INTERVAL:-15}
+      # 정제 규칙 전달: flower(기본, query.clean) | rest(되돌림용, 사일로가 HTTP로 가져감)
+      FED_CLEANING_TRANSPORT: ${FED_CLEANING_TRANSPORT:-flower}
     volumes:
       - ./config:/srv/config
       # 패키징/배포 라우터가 호스트 Docker 데몬을 제어해야 할 때만 주석 해제
@@ -102,6 +108,7 @@ services:
       # containerd 스냅샷 마운트 콜백(/dev/shm 등 생성)이 실패해 안쪽 컨테이너가 뜨지 못한다.
       - silo1-data:/var/lib/docker
       - silo1-learning-data:/srv/silo-data # 배포 전 기존 writable-layer 원천/결과의 보존 이전 필요
+      - silo1-flower-inbox:/srv/flower-inbox # Flower 정제 전달 폴더 — 요청 읽고 결과 씀 (SuperNode와 공유)
       - ./backend/silo_sdk:/opt/silo_sdk:ro # PYTHONPATH=/opt → `import silo_sdk`
       - ./backend/scripts:/opt/silo_scripts:ro # silo_worker.py — docker cp 없이 재기동만으로 최신 워커
     environment: *silo-env-1
@@ -117,6 +124,7 @@ services:
     volumes:
       - silo2-data:/var/lib/docker # named volume 사유는 silo-1 참조
       - silo2-learning-data:/srv/silo-data
+      - silo2-flower-inbox:/srv/flower-inbox
       - ./backend/silo_sdk:/opt/silo_sdk:ro
       - ./backend/scripts:/opt/silo_scripts:ro
     environment: *silo-env-2
@@ -132,6 +140,7 @@ services:
     volumes:
       - silo3-data:/var/lib/docker # named volume 사유는 silo-1 참조
       - silo3-learning-data:/srv/silo-data
+      - silo3-flower-inbox:/srv/flower-inbox
       - ./backend/silo_sdk:/opt/silo_sdk:ro
       - ./backend/scripts:/opt/silo_scripts:ro
     environment: *silo-env-3
@@ -147,6 +156,7 @@ services:
     volumes:
       - silo4-data:/var/lib/docker # named volume 사유는 silo-1 참조
       - silo4-learning-data:/srv/silo-data
+      - silo4-flower-inbox:/srv/flower-inbox
       - ./backend/silo_sdk:/opt/silo_sdk:ro
       - ./backend/scripts:/opt/silo_scripts:ro
     environment: *silo-env-4
@@ -162,6 +172,7 @@ services:
     volumes:
       - silo5-data:/var/lib/docker # named volume 사유는 silo-1 참조
       - silo5-learning-data:/srv/silo-data
+      - silo5-flower-inbox:/srv/flower-inbox
       - ./backend/silo_sdk:/opt/silo_sdk:ro
       - ./backend/scripts:/opt/silo_scripts:ro
     environment: *silo-env-5
@@ -177,6 +188,7 @@ services:
     volumes:
       - silo6-data:/var/lib/docker # named volume 사유는 silo-1 참조
       - silo6-learning-data:/srv/silo-data
+      - silo6-flower-inbox:/srv/flower-inbox
       - ./backend/silo_sdk:/opt/silo_sdk:ro
       - ./backend/scripts:/opt/silo_scripts:ro
     environment: *silo-env-6
@@ -201,3 +213,16 @@ volumes:
   silo4-learning-data:
   silo5-learning-data:
   silo6-learning-data:
+  # Flower 정제 전달 폴더 — 별도 프로젝트(platform/flower)가 external로 붙도록 이름 고정
+  silo1-flower-inbox:
+    name: silo-1-flower-inbox
+  silo2-flower-inbox:
+    name: silo-2-flower-inbox
+  silo3-flower-inbox:
+    name: silo-3-flower-inbox
+  silo4-flower-inbox:
+    name: silo-4-flower-inbox
+  silo5-flower-inbox:
+    name: silo-5-flower-inbox
+  silo6-flower-inbox:
+    name: silo-6-flower-inbox

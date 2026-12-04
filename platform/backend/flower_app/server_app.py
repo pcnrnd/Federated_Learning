@@ -18,6 +18,7 @@ from pathlib import Path
 from flwr.app import ConfigRecord, Context, Message, MessageType, RecordDict
 from flwr.serverapp import Grid, ServerApp
 
+from flower_app import cleaning_messages, cleaning_server
 from silo_sdk import training_protocol as protocol
 
 app = ServerApp()
@@ -72,10 +73,14 @@ def summarize(entry: dict, replies: Iterable[tuple[str | None, dict | None, str 
             reason = f"SuperNode 연결 {connected}/{len(participants)}; {reason}"
         return {**base, "status": "failed", "error": reason, "errors": errors}
     ordered = [leaves[silo] for silo in sorted(leaves)]
+    summary = {**base, "status": "completed", "leaves": ordered,
+               "samples": {leaf["silo_id"]: leaf["sample_count"] for leaf in ordered},
+               "losses": {leaf["silo_id"]: leaf["objective"] for leaf in ordered}}
+    if protocol.is_xgb(entry):
+        # 새 나무 이어 붙이기는 백엔드가 원기여로 한다(training_round_service.complete_external_round)
+        return {**summary, "total_samples": sum(summary["samples"].values())}
     total, aggregate = protocol.weighted(ordered)
-    return {**base, "status": "completed", "leaves": ordered, "total_samples": total,
-            "aggregate": aggregate, "samples": {leaf["silo_id"]: leaf["sample_count"] for leaf in ordered},
-            "losses": {leaf["silo_id"]: leaf["objective"] for leaf in ordered}}
+    return {**summary, "total_samples": total, "aggregate": aggregate}
 
 
 def wait_nodes(grid: Grid, expected: int, wait_seconds: float) -> list[int]:
@@ -87,11 +92,29 @@ def wait_nodes(grid: Grid, expected: int, wait_seconds: float) -> list[int]:
         time.sleep(1.0)
 
 
+def clean_message(config: dict, node: int, ttl: float, group_id: str) -> Message:
+    """정제 규칙 전달 query.clean — 같은 본문을 모든 노드에, group_id = 작업 ID"""
+    return Message(RecordDict({"config": ConfigRecord(config)}), dst_node_id=node,
+                   message_type=cleaning_messages.MESSAGE_TYPE, group_id=group_id, ttl=ttl)
+
+
+def run_clean(grid: Grid, context: Context, entry: dict, result_path: Path) -> None:
+    nodes = wait_nodes(grid, len(cleaning_server.silos(entry)),
+                       float(context.run_config["node-wait-seconds"]))
+    result = cleaning_server.run(grid, entry, nodes, clean_message)
+    write_result(result_path, result)
+    print(json.dumps({"event": "flower_clean_result", "job_id": entry["job_id"],
+                      "replies": len(result["replies"]), "missing": result["missing"]}), flush=True)
+
+
 @app.main()
 def main(grid: Grid, context: Context) -> None:
     round_dir = Path(str(context.run_config["round-dir"]))
     entry = json.loads((round_dir / "request.json").read_bytes())
     result_path = round_dir / "result.json"
+    if entry.get("kind") == cleaning_server.KIND:
+        run_clean(grid, context, entry, result_path)  # 정제 규칙 전달 — 몫별 판정은 백엔드가 한다
+        return
     expected = len(protocol.participants(entry))
     nodes = wait_nodes(grid, expected, float(context.run_config["node-wait-seconds"]))
     replies: list[Message] = []

@@ -8,6 +8,7 @@ const TAB_ORDER: TabId[] = [
   'nodes',
   'silos',
   'data',
+  'recipes',
   'models',
   'analytics',
   'visualization',

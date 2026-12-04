@@ -56,7 +56,7 @@ export function ParticipationHeatmap({ grid }: ParticipationHeatmapProps) {
                 <th
                   key={col.roundId}
                   scope="col"
-                  title={`${col.roundId}\n${col.createdAt}`}
+                  title={`${col.label}\n${col.createdAt}`}
                 >
                   <span className="viz-heatmap-round">{col.label}</span>
                   <span className="viz-heatmap-round-status">

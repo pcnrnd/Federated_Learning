@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { CleaningFields } from '@/components/recipes/CleaningFields'
+import { TrainingModelFields } from '@/components/data/TrainingModelFields'
 import { liveTrainingRequest } from '@/lib/liveTraining'
 import {
-  CLEANING_FORM_FIELDS,
   initialTrainingDraftRecord,
   MAIN_PIPELINE_FIELD_IDS,
-  TRAINING_FORM_FIELDS,
 } from '@/lib/pipelineFields'
 import {
   LIVE_CRON_FIELD_REASON,
@@ -12,6 +12,7 @@ import {
   resolveUiDataMode,
   UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
+import { CLEANING_STATUS_LABEL } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
 import { useSiloStore } from '@/store/useSiloStore'
@@ -48,6 +49,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
   const [dependsOn, setDependsOn] = useState<string[]>([])
   const [trainingDraft, setTrainingDraft] = useState(initialTrainingDraftRecord)
   const [formError, setFormError] = useState<string | null>(null)
+  const [cleaningOpen] = useState(() => useDataStore.getState().cleaningPrefill)
 
   const demoEditable = mode === 'demo'
   const liveEditable = mode === 'live' && !livePending && !trainingPending
@@ -111,7 +113,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
             className="model-input"
             value={demoEditable ? name : liveDraft.job_id}
             disabled={mode === 'unconfigured'}
-            placeholder={demoEditable ? '예: 이상치 제거 (Outlier)' : '작업 ID'}
+            placeholder={demoEditable ? '예: 이상치 제거 (Outlier)' : '작업 이름'}
             onChange={(e) =>
               demoEditable ? setName(e.target.value) : patchLiveDraft({ job_id: e.target.value })
             }
@@ -175,22 +177,15 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
         </div>
       </div>
 
-      <details id="pipe-cleaning-advanced" className="parity-advanced-section">
-        <summary>고급 · 실서버 정제 예약 (LiveCleaningScheduler)</summary>
+      <details id="pipe-cleaning-advanced" className="parity-advanced-section" open={cleaningOpen}>
+        <summary>고급 · 실서버 정제 예약</summary>
         <div className="model-form-grid">
-          {CLEANING_FORM_FIELDS.map(([key, label, type]) => (
-            <label key={key} className="control-group">
-              {label}
-              <input
-                id={`pipe-cleaning-${key}`}
-                className="model-input"
-                type={type}
-                value={liveDraft[key]}
-                disabled={!liveEditable}
-                onChange={(event) => patchLiveDraft({ [key]: event.target.value })}
-              />
-            </label>
-          ))}
+          <CleaningFields
+            idPrefix="pipe-cleaning"
+            values={liveDraft}
+            disabled={!liveEditable}
+            onPatch={patchLiveDraft}
+          />
           <label className="control-group">
             대상 그룹
             <select
@@ -219,20 +214,9 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
       </details>
 
       <details id="pipe-training-advanced" className="parity-advanced-section">
-        <summary>고급 · 실서버 연합 학습 (LiveTrainingScheduler)</summary>
+        <summary>고급 · 실서버 연합 학습</summary>
         <div className="model-form-grid">
-          {TRAINING_FORM_FIELDS.map(([key, label]) => (
-            <label key={key} className="control-group">
-              {label}
-              <input
-                id={`pipe-training-${key}`}
-                className="model-input"
-                value={trainingDraft[key]}
-                disabled={!liveEditable}
-                onChange={(event) => setTrainingDraft({ ...trainingDraft, [key]: event.target.value })}
-              />
-            </label>
-          ))}
+          <TrainingModelFields draft={trainingDraft} onChange={setTrainingDraft} disabled={!liveEditable} />
           <label className="control-group">
             학습 루트 그룹
             <select
@@ -268,7 +252,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
               <option value="">작업 선택</option>
               {cleaning.map((job) => (
                 <option key={job.jobId} value={job.jobId}>
-                  {job.jobId} · {job.status}
+                  {job.jobId} · {CLEANING_STATUS_LABEL[job.status]}
                 </option>
               ))}
             </select>

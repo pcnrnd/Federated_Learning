@@ -10,6 +10,7 @@ PLATFORM = Path(__file__).resolve().parents[2]
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 SILOS = [f"silo-{i}" for i in range(1, 7)]
 WORKER = "/opt/silo_scripts/silo_worker.py"
+INBOX = "/srv/flower-inbox"  # silo_sdk.cleaning_handoff.DEFAULT_INBOX
 
 
 @pytest.fixture(scope="module")
@@ -96,7 +97,8 @@ def test_flower_services_read_silo_data_only_and_stay_bounded():
         assert (spec["mem_limit"], spec["cpus"]) == ("512m", "1.0"), name
     for spec in nodes.values():
         assert spec["networks"] == ["flower"]
-        assert all(volume["read_only"] is True for volume in spec["volumes"])
+        writable = [v["target"] for v in spec["volumes"] if v["read_only"] is not True]
+        assert writable == [INBOX]  # 쓰는 곳은 정제 전달 폴더뿐, 학습 볼륨은 읽기 전용
     assert services["superlink"]["volumes"] == ["exchange:/srv/flower-exchange"]
     test = yaml.safe_load((PLATFORM / "flower" / "compose.test.yaml").read_text(encoding="utf-8"))["services"]
     assert "ports" not in test["test-backend"]
@@ -123,3 +125,28 @@ def test_silo_images_ship_no_ssh_server_or_default_accounts(name):
 def test_silo_entrypoints_start_no_ssh(name):
     assert "service ssh" not in (PLATFORM / "silo" / name).read_text(encoding="utf-8")
 
+
+@pytest.mark.unit
+def test_silo_and_supernode_share_one_cleaning_inbox_per_silo(services):
+    """F5: 사일로 N과 SuperNode N이 같은 이름의 전달 폴더 볼륨을 같은 경로에 붙인다(다른 사일로 것은 안 붙임)."""
+    from silo_sdk.cleaning_handoff import DEFAULT_INBOX, INBOX_ENV
+
+    platform = yaml.safe_load((PLATFORM / "compose.yaml").read_text(encoding="utf-8"))
+    flower = yaml.safe_load((PLATFORM / "flower" / "compose.yaml").read_text(encoding="utf-8"))
+    assert INBOX == DEFAULT_INBOX
+    for n, silo in enumerate(SILOS, start=1):
+        spec = services[silo]
+        assert spec["environment"][INBOX_ENV] == INBOX
+        mounts = [v for v in spec["volumes"] if v.endswith(f":{INBOX}")]
+        assert mounts == [f"silo{n}-flower-inbox:{INBOX}"], silo
+        assert platform["volumes"][f"silo{n}-flower-inbox"]["name"] == f"silo-{n}-flower-inbox"
+        node = next(s for s in flower["services"].values()
+                    if s.get("environment", {}).get("SILO_ID") == silo)
+        assert node["environment"][INBOX_ENV] == INBOX
+        inbox = [v for v in node["volumes"] if v["target"] == INBOX]
+        assert len(inbox) == 1 and inbox[0]["read_only"] is False
+        volume = flower["volumes"][inbox[0]["source"]]
+        assert volume == {"external": True, "name": f"silo-{n}-flower-inbox"}, silo
+    assert services["backend"]["environment"][
+        "FED_CLEANING_TRANSPORT"] == "${FED_CLEANING_TRANSPORT:-flower}"
+    assert INBOX_ENV not in services["backend"]["environment"]  # 중앙은 전달 폴더를 보지 않는다

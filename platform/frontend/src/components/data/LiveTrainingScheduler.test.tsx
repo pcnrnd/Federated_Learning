@@ -19,13 +19,14 @@ describe('실제 연속 학습 계약', () => {
   test.each(['0,,0,0', '0,NaN,0,0', '0,0', '0,Infinity,0,0'])('빈/비유한/차원불일치 초기값 거부: %s', (initial) => {
     expect(() => liveTrainingRequest({ ...draft, initial })).toThrow()
   })
-  test('완료 응답의 저장된 result/checksum/파라미터를 그대로 표시하고 빈 값을 0으로 채우지 않는다', () => {
+  test('완료 응답은 저장 여부와 파라미터를 보이고 결과 ID·checksum은 화면에 두지 않으며 빈 값을 0으로 채우지 않는다', () => {
     const round: TrainingRoundSummary = { round_id: 'r', status: 'completed', contributors: ['silo-1'], total_samples: 3,
       result: { result_id: 'result-1', checksum: 'checksum-1', parameters: [1, 2, 3, 4], parameter_dim: 4,
         total_samples: 3, format: 'ridge-v1', features: ['x1', 'x2', 'x3'], target: 'y' } }
     const html = renderToStaticMarkup(<LiveRoundResult round={round} />)
-    expect(html).toContain('result-1')
-    expect(html).toContain('checksum-1')
+    expect(html).toContain('결과 저장됨')
+    expect(html).not.toContain('result-1')
+    expect(html).not.toContain('checksum-1')
     expect(html).toContain('[1, 2, 3, 4]')
     const historical = renderToStaticMarkup(<LiveRoundResult round={{ ...round, result: null }} />)
     expect(historical).toContain('과거 결과 파라미터 미보존')

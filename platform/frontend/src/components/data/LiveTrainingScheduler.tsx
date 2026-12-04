@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { TrainingRoundSummary } from '@/api/client'
 import { liveTrainingRequest } from '@/lib/liveTraining'
+import { CLEANING_STATUS_LABEL, ROUND_STATUS_LABEL, TRAINING_JOB_STATUS_LABEL, roundName, roundNumbers, roundStart } from '@/lib/screenLabels'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
 import { useDataStore } from '@/store/useDataStore'
 import { useSiloStore } from '@/store/useSiloStore'
@@ -8,14 +9,15 @@ import { useSiloStore } from '@/store/useSiloStore'
 export { liveTrainingRequest } from '@/lib/liveTraining'
 
 export function LiveRoundResult({ round }: { round: TrainingRoundSummary }) {
+  if (round.result?.model_sha256) return <p>결과 저장됨 · 나무 {round.result.parameter_dim}개</p>
   return round.result?.parameters?.length ? <>
-    <p>영속 결과: {round.result.result_id} · checksum {round.result.checksum}</p>
+    <p>결과 저장됨</p>
     <p>파라미터 [{round.result.parameters.join(', ')}]</p>
   </> : <p>{round.status === 'completed' ? '과거 결과 파라미터 미보존' : '결과 준비 중'}</p>
 }
 
 const FIELDS = [
-  ['job_id', '학습 작업 ID'], ['model_name', '등록 모델 이름'], ['version', '등록 모델 버전'],
+  ['job_id', '학습 작업 이름'], ['model_name', '등록 모델 이름'], ['version', '등록 모델 버전'],
   ['features', '특징 순서 (쉼표 구분)'], ['target', '타깃 열'], ['initial', '최초 파라미터 (특징 순서, 마지막 편향)'],
   ['l2', 'Ridge 정규화'], ['step_size', '학습률'], ['steps', '로컬 업데이트 횟수'],
   ['max_rounds', '연속 라운드 수'], ['min_contributions', '중앙 대표 정족수'],
@@ -34,6 +36,7 @@ export function LiveTrainingScheduler() {
   const observe = useLiveTrainingStore((state) => state.observe)
   const mutate = useLiveTrainingStore((state) => state.mutate)
   const [formError, setFormError] = useState<string | null>(null)
+  const numbers = roundNumbers(rounds)
   useEffect(() => observe(), [observe])
   const error = formError ?? serverError
   return <section className="job-scheduler" aria-label="실제 연합학습">
@@ -53,12 +56,12 @@ export function LiveTrainingScheduler() {
         <option value="">그룹 선택</option>{groups.filter((group) => !group.aggregator_node_id).map((group) => <option key={group.group_id} value={group.group_id}>{group.group_id}</option>)}
       </select></label>
       <label className="control-group">정제 작업<select required className="model-input" value={draft.cleaning_job_id} onChange={(event) => setDraft({ ...draft, cleaning_job_id: event.target.value })}>
-        <option value="">작업 선택</option>{cleaning.map((job) => <option key={job.jobId} value={job.jobId}>{job.jobId} · {job.status}</option>)}
+        <option value="">작업 선택</option>{cleaning.map((job) => <option key={job.jobId} value={job.jobId}>{job.jobId} · {CLEANING_STATUS_LABEL[job.status]}</option>)}
       </select></label>
       <button type="submit" className="btn btn-primary" disabled={pending}>학습 예약 저장</button>
     </form>
     {jobs.map((job) => <article key={job.job_id} className="glass-panel content-card">
-      <p>{job.job_id} · {job.status} · 완료 {job.rounds_completed}/{job.max_rounds}</p>
+      <p>{job.job_id} · {TRAINING_JOB_STATUS_LABEL[job.status]} · 완료 {job.rounds_completed}/{job.max_rounds}</p>
       {job.error && <p className="text-red">{job.error}</p>}
       {(job.status === 'active' || job.status === 'paused') && <>
         <button disabled={pending} onClick={() => void mutate(`/api/training-jobs/${encodeURIComponent(job.job_id)}/${job.status === 'active' ? 'pause' : 'resume'}`)}>{job.status === 'active' ? '일시정지' : '재개'}</button>
@@ -66,9 +69,9 @@ export function LiveTrainingScheduler() {
       </>}
     </article>)}
     {rounds.map((round) => <article key={round.round_id} className="glass-panel content-card">
-      <p>라운드 {round.round_id} · {round.status} · 실제 표본 {round.total_samples}</p>
+      <p>{roundName(round, numbers)} · {ROUND_STATUS_LABEL[round.status]} · 실제 표본 {round.total_samples}</p>
       {round.error && <p className="text-red">{round.error}</p>}
-      <p>초기 모델: {round.base_checksum ?? '기존 학습 경로'} · 이전 라운드: {round.parent_round_id ?? '최초'}</p>
+      <p>시작 모델: {roundStart(round, numbers)}</p>
       <LiveRoundResult round={round} />
     </article>)}
   </section>

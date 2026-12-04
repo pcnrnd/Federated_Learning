@@ -4,8 +4,8 @@ import { isLiveConfigured } from '@/api/client'
 import { ALGORITHM_LABEL, ALGORITHM_OPTIONS, CONFIG_BOUNDS } from '@/constants/simulation'
 import { getSimulationControls } from '@/hooks/useSimulationEngine'
 import { liveTrainingRequest } from '@/lib/liveTraining'
+import { CleaningFields } from '@/components/recipes/CleaningFields'
 import {
-  CLEANING_FORM_FIELDS,
   initialTrainingDraftRecord,
   TRAINING_FORM_FIELDS,
 } from '@/lib/pipelineFields'
@@ -19,6 +19,7 @@ import {
   resolveUiDataMode,
   UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
+import { CLEANING_STATUS_LABEL, TRAINING_JOB_STATUS_LABEL } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
 import { useSiloStore } from '@/store/useSiloStore'
@@ -226,9 +227,9 @@ export function ControlPanel() {
     <div className="glass-panel content-card">
       <div className="card-header">
         <h3>
-          <i className="fa-solid fa-sliders" /> 시뮬레이션 구성 및 제어
+          <i className="fa-solid fa-sliders" /> {mode === 'demo' ? '시뮬레이션 구성 및 제어' : '학습 구성 및 제어'}
         </h3>
-        <span className="desc">Simulation Settings</span>
+        <span className="desc">{mode === 'demo' ? 'Simulation Settings' : 'Training Settings'}</span>
       </div>
       <div className="card-body">
         {mode === 'unconfigured' && (
@@ -377,7 +378,7 @@ export function ControlPanel() {
               <option value="">작업 선택 (일시정지·재개·취소에 필요)</option>
               {liveJobs.map((job) => (
                 <option key={job.job_id} value={job.job_id}>
-                  {job.job_id} · {job.status} · {job.rounds_completed}/{job.max_rounds}
+                  {job.job_id} · {TRAINING_JOB_STATUS_LABEL[job.status]} · {job.rounds_completed}/{job.max_rounds}
                 </option>
               ))}
             </select>
@@ -456,25 +457,18 @@ export function ControlPanel() {
                 <option value="">작업 선택</option>
                 {cleaning.map((job) => (
                   <option key={job.jobId} value={job.jobId}>
-                    {job.jobId} · {job.status}
+                    {job.jobId} · {CLEANING_STATUS_LABEL[job.status]}
                   </option>
                 ))}
               </select>
             </label>
-            <p className="data-subhead">정제 예약 필드 (LiveCleaningScheduler 동일)</p>
-            {CLEANING_FORM_FIELDS.map(([key, label, type]) => (
-              <label key={key} className="control-group">
-                {label}
-                <input
-                  id={`control-cleaning-${key}`}
-                  className="model-input"
-                  type={type}
-                  value={liveDraft[key] ?? ''}
-                  disabled={mode !== 'live' || livePending}
-                  onChange={(event) => patchLiveDraft({ [key]: event.target.value })}
-                />
-              </label>
-            ))}
+            <p className="data-subhead">정제 예약 칸</p>
+            <CleaningFields
+              idPrefix="control-cleaning"
+              values={liveDraft}
+              disabled={mode !== 'live' || livePending}
+              onPatch={patchLiveDraft}
+            />
           </div>
         </details>
       </div>

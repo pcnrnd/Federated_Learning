@@ -63,7 +63,7 @@ export function DeploymentTimeline() {
                     <i className={`fa-solid ${meta.icon}`} /> {meta.label} · {scopeText(d)} · {d.ts}
                   </span>
                   {d.isSchedule && <span className="desc">일정 {d.scheduleActive ? '활성' : '중지'} · 완료 {d.occurrence ?? 0}회 · 다음 예정 {d.nextDueAt ?? '없음'}</span>}
-                  {d.imageId && <span className="desc">이미지 {d.imageId} · 실제 검증 {d.verifiedAt ?? '미완료'}</span>}
+                  {d.imageId && <span className="desc">실제 검증 {d.verifiedAt ?? '미완료'}</span>}
                   {!mock && !d.isSchedule && d.state === 'done' && !d.verifiedAt && <span className="desc">기존 기록 · 실제 예측 검증 미확인</span>}
                   {d.env && Object.keys(d.env).length > 0 && <span className="desc">환경변수: {Object.keys(d.env).join(', ')}</span>}
                   {d.error && <span role="alert" className="deploy-item-error">{d.error}{d.cleanupPending ? ' · 정리 확인 필요' : ''}</span>}

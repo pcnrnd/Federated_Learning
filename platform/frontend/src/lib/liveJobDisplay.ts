@@ -24,7 +24,7 @@ const TRAINING_TO_JOB: Record<TrainingJobApi['status'], JobState> = {
 }
 
 function scheduleLabel(job: CleaningJobSummary): string {
-  if (job.intervalSeconds) return `${job.intervalSeconds}s 주기`
+  if (job.intervalSeconds) return `${job.intervalSeconds}초 주기`
   if (job.scheduledAt) return new Date(job.scheduledAt).toLocaleString()
   return '즉시 / 1회'
 }

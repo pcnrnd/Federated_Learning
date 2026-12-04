@@ -202,10 +202,11 @@ export const MONITOR_PREVIEW_POINTS = [
   { round: 12, throughput: 268, latency: 51, drift: 0.34 },
 ] as const
 
-export const TAB_META: Record<TabId, { title: string; desc: string; icon: string }> = {
+export const TAB_META: Record<TabId, { title: string; desc: string; liveDesc?: string; icon: string }> = {
   dashboard: {
     title: '메인 대시보드',
     desc: '연합컴퓨팅 시스템의 토폴로지와 학습 사이클을 시뮬레이션하고 통제합니다.',
+    liveDesc: '연합컴퓨팅 시스템의 토폴로지와 학습 사이클을 살펴보고 통제합니다.',
     icon: 'fa-chart-pie',
   },
   nodes: {
@@ -222,6 +223,11 @@ export const TAB_META: Record<TabId, { title: string; desc: string; icon: string
     title: '데이터 파이프라인',
     desc: '사일로 데이터의 정제 진행과 샤딩 분산 현황을 시각화하고, 배치 스케줄러로 데이터 처리 작업을 자동화합니다.',
     icon: 'fa-database',
+  },
+  recipes: {
+    title: '정제 규칙',
+    desc: '등록된 정제 규칙을 고르고, 버전을 복사하거나 JSON 파일로 가져오고 내보냅니다.',
+    icon: 'fa-filter',
   },
   models: {
     title: '모델 버전관리',
