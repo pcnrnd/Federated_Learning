@@ -98,6 +98,28 @@ test('모드 off/on 이후 늦은 mutation은 이전 실제 결과/오류/pendin
   expect(store.getState()).toMatchObject({ routes: [], pending: false, error: null, lastResponse: null })
 })
 
+test('승격 응답을 받지 못하면 연결 재시도를 안내한다', async () => {
+  await store.getState().poll()
+  mutation.mockRejectedValue(new TypeError('Failed to fetch'))
+  expect(await store.getState().action('promote')).toBe(false)
+  expect(store.getState().error).toBe('연결 상태를 확인한 뒤 다시 시도하세요')
+  expect(renderToStaticMarkup(<ServingRoutesPanel />)).toContain('role="alert" class="text-red">연결 상태를 확인한 뒤 다시 시도하세요')
+})
+
+test('빈 이력의 전송 안내는 열린 경로에만 표시하고 종료된 경로의 기존 이력은 유지한다', async () => {
+  await store.getState().poll()
+  expect(renderToStaticMarkup(<ServingRoutesPanel />)).toContain('요청을 전송하세요.')
+  store.setState({ routes: [{ ...route, status: 'closed' }] })
+  expect(renderToStaticMarkup(<ServingRoutesPanel />)).not.toContain('요청을 전송하세요.')
+  store.setState({ events: [{ request_id: 'internal', route_id: route.route_id, generation: 1,
+    started_at: comparison.window_start, completed_at: null, status: 'interrupted', input_count: 1,
+    paired: false, mean_abs_difference: null, comparison_error: null, roles: {} }] })
+  const html = renderToStaticMarkup(<ServingRoutesPanel />)
+  expect(html).toContain('<summary class="drift-settings-header"><span class="drift-settings-title">요청 이력</span>')
+  expect(html).toContain('<div class="drift-settings-body"><div class="model-table-wrapper"><table class="model-table" aria-label="요청 이력">')
+  expect(html).toContain('<td>중단</td>')
+})
+
 test('승격 거부와 비교 결과는 한글 사유를 표시하고 측정값과 단위를 보존한다', async () => {
   await store.getState().poll()
   mutation.mockRejectedValue(Object.assign(new Error('primary 실제 오류율 기준을 충족하지 않습니다; unknown gate PRIVATE_KEY'), { status: 409 }))
@@ -111,6 +133,8 @@ test('승격 거부와 비교 결과는 한글 사유를 표시하고 측정값�
     '<td>주 모델</td><td>2</td><td>2</td><td>0</td>', '<td>그림자</td><td>2</td><td>1</td><td>1</td>']) {
     expect(html).toContain(value)
   }
+  expect(html).toContain('<li class="deploy-item">승격 기준을 설정하세요</li><li class="deploy-item">동일 요청의 비교 표본이 부족합니다</li>')
+  expect(html).toContain('<li class="deploy-item">주 모델 오류율 기준 미충족</li><li class="deploy-item">승격 기준과 요청 경로 상태를 확인하세요</li>')
   expect(html).not.toContain('real-primary')
   expect(html).not.toContain('real-shadow')
   expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/gate|primary|shadow|PRIVATE_KEY|미측정 ms|지연 \(ms\)/)

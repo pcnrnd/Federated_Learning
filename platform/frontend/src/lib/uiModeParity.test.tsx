@@ -197,6 +197,36 @@ test('UnifiedPipelineForm은 liveError·training store error를 각각 role=aler
   expect(html).toContain('학습 등록 실패')
 })
 
+test('정제 시도와 오류는 늦게 등록된 두 사일로를 두 화면에서 이름으로 구별한다', async () => {
+  await prepareMode(false, 'http://central')
+  const { mapCleaningJobs } = await import('@/api/mappers')
+  const { mapRegisteredSilos } = await import('@/lib/siloResources')
+  const { useDataStore } = await import('@/store/useDataStore')
+  const { useSiloStore } = await import('@/store/useSiloStore')
+  const { PipelineLiveResults } = await import('@/components/data/PipelineLiveResults')
+  const { LiveCleaningScheduler } = await import('@/components/data/LiveCleaningScheduler')
+  const sites = [
+    { silo_id: 'private-east', label: '동부 기관', error: '입력 누락' },
+    { silo_id: 'private-west', label: '서부 기관', error: '읽기 실패' },
+  ]
+  const mapped = mapCleaningJobs([{ job_id: 'job', recipe_name: 'r', recipe_version: '1', status: 'failed',
+    total_rows_in: 0, total_rows_out: 0, aggregated_counters: {}, dataset_label: '자료', updated_at: '',
+    shards: sites.map((site, index) => ({ shard_index: index, silo_id: site.silo_id, error: site.error,
+      attempt: index + 1, status: 'failed', rows_in: 0, rows_out: 0, step_counters: {} })) }])
+  useDataStore.getState().applyLiveCleaning(mapped.dataBySilo, mapped.jobs)
+  useSiloStore.setState({ silos: [] })
+  expect(renderToStaticMarkup(<PipelineLiveResults />)).toContain('사일로: 1회 (실패)')
+  const registrations = sites.map(({ silo_id, label }) => ({ silo_id, label, base_url: '', collect_interval_seconds: 15 }))
+  useSiloStore.setState({ silos: mapRegisteredSilos(registrations, [], [], []) })
+  for (const View of [PipelineLiveResults, LiveCleaningScheduler]) {
+    const html = renderToStaticMarkup(<View />)
+    expect(html).toContain('동부 기관: 1회 (실패) · 서부 기관: 2회 (실패)')
+    expect(html).toContain('동부 기관: 입력 누락')
+    expect(html).toContain('서부 기관: 읽기 실패')
+    expect(html).not.toMatch(/private-east|private-west|사일로: /)
+  }
+})
+
 test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더한다', async () => {
   const { useDataStore } = await import('@/store/useDataStore')
   const { useLiveTrainingStore } = await import('@/store/useLiveTrainingStore')
@@ -211,7 +241,7 @@ test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더
         totalRowsIn: 10,
         totalRowsOut: 8,
         counters: { filter: 2 },
-        errors: ['step failed'],
+        shards: [{ siloId: 'silo-1', statusLabel: '정제 실패', attempt: 1, error: 'step failed' }],
         updatedAt: '2026-01-01T00:00:00Z',
       },
     ],
@@ -227,6 +257,8 @@ test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더
         max_rounds: 2,
         current_round_id: 'round-1',
       },
+      { job_id: 'train-done', model_name: 'm', version: '1', status: 'completed',
+        rounds_completed: 2, max_rounds: 2, current_round_id: null },
     ],
     rounds: [
       {
@@ -257,6 +289,8 @@ test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더
   const html = renderToStaticMarkup(<PipelineLiveResults />)
   expect(html).toContain('<span class="cleanse-counter">단계 건수 2</span>') // 단계 코드는 화면에 두지 않는다
   expect(html).toContain('step failed')
+  expect(html).toContain('<h4>학습 train-done · 완료 · 2/2</h4>')
+  expect(html).not.toContain('<span class="drift-settings-title">학습 train-done')
   expect(html).toContain('결과 저장됨')
   expect(html).toContain('시작 모델: 이전 라운드 결과')
   for (const internal of ['res-1', 'abc', 'round-1', '>filter']) expect(html).not.toContain(internal)

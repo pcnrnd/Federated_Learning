@@ -244,7 +244,11 @@ describe('mapCleaningJobs', () => {
     expect(Object.keys(result.dataBySilo)).toHaveLength(2)
     expect(Object.values(result.dataBySilo).map((s) => s.cleansePct).sort()).toEqual([0, 50])
     expect(Object.values(result.dataBySilo).every((s) => s.shardCount === 4)).toBe(true)
-    expect(result.jobs[0]).toMatchObject({ progress: 25, occurrence: 2, generation: 1, dependsOn: ['pre'], errors: ['사일로1: 일시 실패'], events: input.events })
+    expect(result.jobs[0].shards).toEqual([
+      { siloId: 'silo-1', attempt: 1, statusLabel: '정제중', error: undefined },
+      { siloId: 'silo-01', attempt: 2, statusLabel: '재시도 대기', error: '일시 실패' },
+    ])
+    expect(result.jobs[0]).toMatchObject({ progress: 25, occurrence: 2, generation: 1, dependsOn: ['pre'], events: input.events })
   })
   test('maps shard status/counters into per-silo data and job summaries', () => {
     const { dataBySilo, jobs } = mapCleaningJobs([cleaningJob()])

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { shortLocalTime } from '@/api/mappers'
 import { isLiveConfigured } from '@/api/client'
 import { SERVER_DATA_OFF_HINT } from '@/lib/uiMode'
-import { comparisonGate, promotionReasonText, SERVING_INPUT_HINT, servingInputs } from '@/lib/servingRequests'
+import { comparisonGate, promotionReasonLabels, SERVING_INPUT_HINT, servingInputs } from '@/lib/servingRequests'
 import { useModelStore } from '@/store/useModelStore'
 import { useServingStore } from '@/store/useServingStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
@@ -56,22 +56,37 @@ function ShadowHistory({ shadow, pending, onAction }: {
 
 const EVENT_STATUS = { pending: '진행 중', completed: '완료', interrupted: '중단' }
 const ROLE_RESULT = { ok: '성공', error: '오류', interrupted: '중단' }
-function RequestHistory({ events }: { events: ServingEvent[] }) {
-  return <details><summary>요청 이력</summary>{events.length ? <div className="model-table-wrapper">
-    <table className="model-table" aria-label="요청 이력">
-      <thead><tr>{['시각', '모델 역할', '결과', '처리시간'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
-      <tbody>{events.map((event) => {
-        const time = shortLocalTime(event.started_at)
-        const status = EVENT_STATUS[event.status] ?? '상태 확인 필요'
-        const roles = Object.entries(event.roles)
-        if (!roles.length) return <tr key={event.request_id}><td>{time}</td><td>미확인</td><td>{status}</td><td>미측정</td></tr>
-        return roles.map(([role, result]) => <tr key={`${event.request_id}/${role}`}>
-          <td>{time}</td><td>{modelRole(role)}</td>
-          <td>{event.status === 'completed' ? ROLE_RESULT[result.status] ?? '상태 확인 필요' : status}</td>
-          <td>{metric(result.duration_ms, 'ms')}</td>
-        </tr>)
-      })}</tbody>
-    </table></div> : <p className="deploy-empty">요청을 전송하세요.</p>}</details>
+function PromotionReasons({ labels }: { labels: string[] }) {
+  return <ul className="deploy-list">{labels.map((label) =>
+    <li key={label} className="deploy-item">{label}</li>)}</ul>
+}
+
+function RequestHistory({ events, closed }: { events: ServingEvent[]; closed: boolean }) {
+  if (closed && !events.length) return null
+  return <details className="drift-settings-panel parity-advanced-section">
+    <summary className="drift-settings-header">
+      <span className="drift-settings-title">요청 이력</span>
+      <i className="fa-solid fa-chevron-down drift-settings-chevron" aria-hidden="true" />
+    </summary>
+    <div className="drift-settings-body">
+      {events.length ? <div className="model-table-wrapper">
+        <table className="model-table" aria-label="요청 이력">
+          <thead><tr>{['시각', '모델 역할', '결과', '처리시간'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{events.map((event) => {
+            const time = shortLocalTime(event.started_at)
+            const status = EVENT_STATUS[event.status] ?? '상태 확인 필요'
+            const roles = Object.entries(event.roles)
+            if (!roles.length) return <tr key={event.request_id}><td>{time}</td><td>미확인</td><td>{status}</td><td>미측정</td></tr>
+            return roles.map(([role, result]) => <tr key={`${event.request_id}/${role}`}>
+              <td>{time}</td><td>{modelRole(role)}</td>
+              <td>{event.status === 'completed' ? ROLE_RESULT[result.status] ?? '상태 확인 필요' : status}</td>
+              <td>{metric(result.duration_ms, 'ms')}</td>
+            </tr>)
+          })}</tbody>
+        </table>
+      </div> : <p className="deploy-empty">요청을 전송하세요.</p>}
+    </div>
+  </details>
 }
 
 export function ServingRoutesPanel() {
@@ -96,6 +111,7 @@ export function ServingRoutesPanel() {
     }) : d.ts
     return `${d.modelLabel} · ${time}`
   }
+  const error = draftError ?? state.error
   const route = state.routes.find((value) => value.route_id === state.selected)
   useEffect(() => {
     if (!live) return
@@ -126,7 +142,7 @@ export function ServingRoutesPanel() {
     {mock && <div className="deploy-empty">{SERVER_DATA_OFF_HINT}</div>}</div>
   return <div className="deploy-card glass-panel serving-routes-panel">
     {head}
-    {(state.error || draftError) && <p role="alert" className="text-red">{draftError ?? state.error}</p>}
+    {error && <div role="alert" className="text-red">{Array.isArray(error) ? <PromotionReasons labels={error} /> : error}</div>}
     <div className="serving-routes-row">
       <div className="control-group">
         <label htmlFor="serving-primary">검증된 주 실행</label>
@@ -208,7 +224,7 @@ export function ServingRoutesPanel() {
           </table>
         </div>
         {state.comparison.gate_ready ? <span className="dep-state-badge dep-state-done">승격 기준 충족</span>
-          : <p>{promotionReasonText(state.comparison.gate_reasons)}</p>}
+          : <PromotionReasons labels={promotionReasonLabels(state.comparison.gate_reasons)} />}
       </>}
       <div className="serving-routes-actions">
         <button type="button" className="model-action deploy" disabled={state.pending || !state.comparison?.gate_ready} onClick={() => { void state.action('promote') }}>요청 경로 승격</button>
@@ -219,7 +235,7 @@ export function ServingRoutesPanel() {
       {route.error && <p role="alert" className="text-red">{route.cleanup_pending ? '남은 실행을 정리하세요' : '요청 경로 상태를 확인하세요'}</p>}
       {state.shadows.filter((shadow) => shadow.route_id === route.route_id).map((shadow) =>
         <ShadowHistory key={shadow.shadow_id} shadow={shadow} pending={state.pending} onAction={state.shadowAction} />)}
-      <RequestHistory events={state.events} />
+      <RequestHistory events={state.events} closed={route.status === 'closed'} />
     </>}
   </div>
 }

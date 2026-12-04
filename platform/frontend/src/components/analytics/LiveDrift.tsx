@@ -70,7 +70,8 @@ function DriftAlerts({ row }: ObservationProps) {
         <h4>{severityLabel[alert.severity]} · {statusLabel[alert.status]}</h4>
         <span className="desc">정책 v{alert.policy_version}</span>
       </div>
-      <p className="drift-desc">{siloName(alert.node_id)} · {alert.feature}{alert.cause !== 'ready' && ` · ${driftAction(alert.cause)}`}</p>
+      <p className="drift-desc">{siloName(alert.node_id)} · {alert.feature}{alert.cause !== 'ready' && ` · ${alert.status === 'resolved'
+        ? driftAvailabilityLabel[alert.cause] ?? '관측 상태 미확인' : driftAction(alert.cause)}`}</p>
       <dl className="deploy-meta">
         <div><dt>발생</dt><dd>{shortLocalTime(alert.triggered_at)}</dd></div>
         {alert.acked_at && <div><dt>확인</dt><dd>{shortLocalTime(alert.acked_at)}</dd></div>}

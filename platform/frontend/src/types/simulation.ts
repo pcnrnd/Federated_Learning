@@ -334,8 +334,7 @@ export interface CleaningJobSummary {
   occurrence?: number
   generation?: number
   progress?: number
-  attempts?: string
-  errors?: string[]
+  shards?: Array<{ siloId: string; attempt: number; statusLabel: string; error?: string | null }>
   events?: Array<{ event_id: string; message: string; at: string; kind: string }>
 }
 

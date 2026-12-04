@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { apiGet, apiMutation, isLiveConfigured, statusMessage } from '@/api/client'
-import { promotionReasonText } from '@/lib/servingRequests'
+import { promotionReasonLabels } from '@/lib/servingRequests'
 import { newDeploymentRequestId } from '@/lib/deploymentRequests'
 import { useSimulationStore } from './useSimulationStore'
 import type { ServingComparison, ServingEvent, ServingGate, ServingRoute, ServingShadow } from '@/types/simulation'
@@ -11,7 +11,7 @@ interface ServingState {
   selected: string | null
   comparison: ServingComparison | null
   events: ServingEvent[]
-  error: string | null
+  error: string | string[] | null
   pending: boolean
   generation: number
   pollSequence: number
@@ -47,9 +47,13 @@ async function mutate(path: string, body?: unknown, method: 'POST' | 'PUT' = 'PO
   } catch (error) {
     if (current()) {
       const status = error instanceof Error && 'status' in error ? error.status : undefined
-      const message = path.endsWith('/promote') && (status === 409 || status === undefined)
-        ? promotionReasonText(error instanceof Error ? [error.message] : [])
-        : typeof status === 'number' ? statusMessage(status) : '요청 경로 상태를 확인하고 다시 시도하세요'
+      const promoting = path.endsWith('/promote')
+      let message: string | string[] = promoting ? '연결 상태를 확인한 뒤 다시 시도하세요' : '요청 경로 상태를 확인하고 다시 시도하세요'
+      if (promoting && error instanceof Error && status === 409) {
+        message = promotionReasonLabels([error.message])
+      } else if (typeof status === 'number') {
+        message = statusMessage(status)
+      }
       useServingStore.setState({ error: message })
     }
     return false

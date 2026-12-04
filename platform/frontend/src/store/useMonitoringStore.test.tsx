@@ -100,6 +100,21 @@ test('등록명은 요약·선택·관측·이력에 표시하고 미등록 사�
   } finally { useSiloStore.setState({ silos: original }) }
 })
 
+test('해소된 경고는 발생 당시 상태와 해소 시각을, 미해소 경고는 조치를 표시한다', async () => {
+  await loaded()
+  const resolvedAt = '2026-10-21T01:00:00Z'
+  store.setState({ liveAlerts: [{ ...alert, cause: 'insufficient', status: 'resolved', resolved_at: resolvedAt }] })
+  const resolved = html()
+  expect(resolved).toContain('해소됨')
+  expect(resolved).toContain('유효 표본 부족')
+  expect(resolved).toContain(`<dt>해소</dt><dd>${shortLocalTime(resolvedAt)}</dd>`)
+  expect(resolved).not.toContain('유효 표본을 더 수집하세요')
+  for (const status of ['open', 'acked'] as const) {
+    store.setState({ liveAlerts: [{ ...alert, cause: 'insufficient', status }] })
+    expect(html()).toContain('유효 표본을 더 수집하세요')
+  }
+})
+
 test('서버 데이터를 끄면 라운드 번호는 한 번만 표시한다', () => {
   useSimulationStore.setState({ mockEnabled: true, monitorPoints: [{ round: 9, throughput: 10, latency: 1, drift: .9 }] })
   const text = renderToStaticMarkup(<DriftCard />).replace(/<[^>]*>/g, '')

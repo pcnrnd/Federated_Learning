@@ -16,7 +16,7 @@ import type {
   TrainingJobApi,
 } from '@/api/client'
 import type { SiloDataFields } from '@/store/useDataStore'
-import { registeredSiloNumber, siloDisplayName } from '@/lib/siloResources'
+import { registeredSiloNumber } from '@/lib/siloResources'
 import { SHARD_STATUS_LABEL } from '@/lib/screenLabels'
 import type {
   Algorithm,
@@ -196,8 +196,11 @@ export function mapCleaningJobs(jobs: readonly CleaningJobApi[]): LiveCleaningMa
       dependsOn: j.depends_on ?? [], occurrence: j.occurrence ?? 1, generation: j.generation ?? 0,
       progress: Math.floor(j.shards.reduce((sum, shard) => sum + (shard.status === 'completed' ? 100
         : Math.min(99, 100 * (shard.processed_units ?? 0) / Math.max(1, shard.total_units ?? 0))), 0) / Math.max(1, j.shards.length)),
-      attempts: j.shards.map((s) => `${siloDisplayName(s.silo_id)}: ${s.attempt ?? 0}회 (${SHARD_STATUS_LABEL[s.status] ?? '진행 확인 중'})`).join(' · '),
-      errors: j.shards.filter((s) => s.error).map((s) => `${siloDisplayName(s.silo_id)}: ${s.error}`), events: j.events ?? [],
+      shards: j.shards.map((shard) => ({
+        siloId: shard.silo_id, attempt: shard.attempt ?? 0,
+        statusLabel: SHARD_STATUS_LABEL[shard.status] ?? '진행 확인 중', error: shard.error,
+      })),
+      events: j.events ?? [],
     })),
   }
 }

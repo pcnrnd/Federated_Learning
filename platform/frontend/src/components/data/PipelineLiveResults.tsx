@@ -1,5 +1,6 @@
 import { Children, type ReactNode } from 'react'
 import { Pager, usePaged } from '@/components/common/Pager'
+import { useCleaningJobResults } from '@/hooks/useCleaningJobResults'
 import { formatNumber } from '@/lib/format'
 import { useDataStore } from '@/store/useDataStore'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
@@ -10,8 +11,8 @@ import { LiveRoundResult } from './LiveTrainingScheduler'
 /** 접힌 결과 블록 — 드리프트 설정 패널과 같은 제목·셰브런 톤 */
 function ResultBlock({ title, children }: { title: string; children: ReactNode }) {
   if (!Children.toArray(children).length) {
-    return <div className="drift-settings-panel pipeline-result">
-      <div className="drift-settings-header"><span className="drift-settings-title">{title}</span></div>
+    return <div className="glass-panel deploy-card pipeline-result">
+      <div className="deploy-card-head"><h4>{title}</h4></div>
     </div>
   }
   return (
@@ -27,7 +28,7 @@ function ResultBlock({ title, children }: { title: string; children: ReactNode }
 
 /** JobScheduler 하단 — 실서버 정제·학습 결과/계보 표시. 블록은 10개씩 페이지로 나눈다. */
 export function PipelineLiveResults() {
-  const cleaningJobs = useDataStore((s) => s.liveCleaningJobs)
+  const cleaningJobs = useCleaningJobResults()
   const liveDraft = useDataStore((s) => s.liveDraft)
   const patchLiveDraft = useDataStore((s) => s.patchLiveDraft)
   const livePending = useDataStore((s) => s.livePending)

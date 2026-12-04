@@ -16,11 +16,11 @@ const promotionReasons = new Map<string, string>([
   ['비교/경로 상태가 변경됐습니다', '요청 경로 상태를 다시 확인하세요'],
 ])
 
-export function promotionReasonText(reasons: string[]): string {
+export function promotionReasonLabels(reasons: string[]): string[] {
   const fallback = '승격 기준과 요청 경로 상태를 확인하세요'
   const labels = reasons.flatMap((reason) => reason.split(';'))
     .map((reason) => promotionReasons.get(reason.trim()) ?? fallback)
-  return [...new Set(labels)].join(' · ') || fallback
+  return labels.length ? [...new Set(labels)] : [fallback]
 }
 
 export function comparisonGate(draft: ServingGateDraft): ServingGate {
