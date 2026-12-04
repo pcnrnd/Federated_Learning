@@ -139,15 +139,15 @@ export const CHART_PREVIEW_POINTS = [
 ] as const
 
 export const ALGORITHM_LABEL: Record<Algorithm, string> = {
-  fedavg: 'FedAvg (연합 가중 평균)',
-  fedmedian: 'Federated Median (이상치 견고)',
-  secagg: 'Secure Aggregation (암호 보안 합산)',
+  fedavg: 'FedAvg',
+  fedmedian: 'Federated Median',
+  secagg: 'Secure Aggregation',
 }
 
 export const ALGORITHM_OPTIONS: Array<{ value: Algorithm; label: string }> = [
-  { value: 'fedavg', label: 'FedAvg (연합 가중 평균)' },
-  { value: 'fedmedian', label: 'Federated Median (이상치 내성)' },
-  { value: 'secagg', label: 'Secure Aggregation (보안 합산)' },
+  { value: 'fedavg', label: 'FedAvg' },
+  { value: 'fedmedian', label: 'Federated Median' },
+  { value: 'secagg', label: 'Secure Aggregation' },
 ]
 
 /** 모델 패키징/배포 목 진행 타이밍 */
@@ -176,7 +176,7 @@ export const DEPLOY_STRATEGY_META: Record<
   },
   realtime: {
     label: '실시간 배포',
-    desc: '즉시 전체 사일로에 모델을 배포합니다.',
+    desc: '선택한 사일로에 즉시 배포합니다.',
     icon: 'fa-bolt',
   },
   edge: {

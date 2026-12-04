@@ -36,7 +36,7 @@ test('같은 store snapshot을 두 구독 화면이 공유하고 poll 실패는 
   expect(html).toContain('real-job')
   expect(html).not.toContain('real-round') // 라운드 ID는 화면에 두지 않는다
   expect(html).toContain('1라운드 · 학습 중')
-  expect(html).toContain('실제 표본 37')
+  expect(html).toContain('표본 37')
   expect(html).toContain('HTTP 503')
 })
 

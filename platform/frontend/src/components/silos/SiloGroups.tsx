@@ -1,8 +1,8 @@
+import { SERVER_DATA_OFF_HINT } from '@/lib/uiMode'
 import { groupDisplayName, siloDisplayName } from '@/lib/siloResources'
 import { DEMO_SILO_GROUPS, groupNodes, useSiloStore } from '@/store/useSiloStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
 
-const DEMO_LOCK_REASON = '실서버 데이터 조회 상태에서 그룹을 저장할 수 있습니다.'
 
 /** 서버 그룹과 2단 집계 구조의 편집. 진행 중 라운드의 스냅샷은 유지된다. */
 export function SiloGroups() {
@@ -26,10 +26,10 @@ export function SiloGroups() {
             : group.member_node_ids.map((id) => <span key={id} className="cleanse-counter">{nameOf(id)}</span>)}
         </div>
         <div className="silo-group-actions">
-          <button type="button" className="model-action" disabled={locked} title={demo ? DEMO_LOCK_REASON : undefined} onClick={() => editGroup(group)}>
+          <button type="button" className="model-action" disabled={locked} title={demo ? SERVER_DATA_OFF_HINT : undefined} onClick={() => editGroup(group)}>
             <i className="fa-solid fa-pen" /> 편집
           </button>
-          <button type="button" className="model-action remove" disabled={locked} title={demo ? DEMO_LOCK_REASON : undefined} onClick={() => void deleteGroup(group.group_id)}>
+          <button type="button" className="model-action remove" disabled={locked} title={demo ? SERVER_DATA_OFF_HINT : undefined} onClick={() => void deleteGroup(group.group_id)}>
             <i className="fa-solid fa-trash" /> 삭제
           </button>
         </div>
@@ -50,7 +50,7 @@ export function SiloGroups() {
       </label>)}</div></fieldset>
       <div className="silo-group-actions">
         <button type="submit" className="btn btn-primary" disabled={locked || !draft.group_id.trim() || draft.member_node_ids.length === 0}
-          title={demo ? DEMO_LOCK_REASON : undefined}>{editingGroupId ? '그룹 변경 저장' : '그룹 등록'}</button>
+          title={demo ? SERVER_DATA_OFF_HINT : undefined}>{editingGroupId ? '그룹 변경 저장' : '그룹 등록'}</button>
         {editingGroupId && <button type="button" className="btn btn-secondary" onClick={() => editGroup(null)}>새 그룹 작성</button>}
       </div>
     </form>

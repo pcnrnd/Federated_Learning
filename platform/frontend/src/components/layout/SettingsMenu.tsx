@@ -78,9 +78,9 @@ export function SettingsMenu() {
               <span className="drift-toggle-track" aria-hidden="true" />
             </label>
           </div>
-          {!mockEnabled && (
+          {!mockEnabled && !isLiveConfigured() && (
             <span className="settings-row-hint">
-              {isLiveConfigured() ? '실서버 API 데이터 표시' : '실데이터 API 주소 설정 필요'}
+              서버 연결 설정이 필요합니다.
             </span>
           )}
         </div>

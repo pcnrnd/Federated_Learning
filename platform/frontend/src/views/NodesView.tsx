@@ -14,11 +14,7 @@ export function NodesView() {
 
   return (
     <div className="tab-pane">
-      {mode !== 'demo' && (
-        <p className="silo-observation">
-          등록 사일로와 실제 자원·정제 관측입니다. 학습 지표·상태는 실제 학습 작업과 분석 화면에서 확인하세요.
-        </p>
-      )}
+      {mode === 'live' && <p className="silo-observation">연합 학습 분석에서 사일로별 성능을 확인하세요.</p>}
       <div className="nodes-full-grid">
         {nodes.map((node) => (
           <NodeCard

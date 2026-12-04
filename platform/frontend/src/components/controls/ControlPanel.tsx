@@ -13,13 +13,11 @@ import {
 } from '@/lib/pipelineFields'
 import { trainingJobActionPath } from '@/lib/trainingJobPaths'
 import {
-  LIVE_ALGORITHM_REASON,
   LIVE_JOB_SELECT_REASON,
   LIVE_SIMULATION_RESET_REASON,
   LIVE_TERMINAL_JOB_REASON,
-  LIVE_TRAINING_JOB_CAPABILITY_REASON,
+  SERVER_DATA_OFF_HINT,
   resolveUiDataMode,
-  UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
 import { CLEANING_STATUS_LABEL, TRAINING_JOB_STATUS_LABEL } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
@@ -205,18 +203,18 @@ export function ControlPanel() {
           ? '선택 작업 재개'
           : selectedJob && isTerminalTrainingJob(selectedJob)
             ? '종료된 작업 선택됨'
-            : '실제 학습 시작'
+            : '학습 시작'
 
   const roundDisplay = selectedJob
     ? `${selectedJob.rounds_completed}/${selectedJob.max_rounds}`
     : String(currentRound)
 
   const jobSelectDisabled = liveJobControlsDisabled
-  const jobSelectTitle = mode !== 'live' ? LIVE_TRAINING_JOB_CAPABILITY_REASON : undefined
+  const jobSelectTitle = mode === 'demo' ? SERVER_DATA_OFF_HINT : undefined
   const cancelDisabled = liveJobControlsDisabled || !selectedJob || !isManageableTrainingJob(selectedJob)
   const cancelTitle =
     mode !== 'live'
-      ? LIVE_TRAINING_JOB_CAPABILITY_REASON
+      ? jobSelectTitle
       : !selectedJob
         ? LIVE_JOB_SELECT_REASON
         : selectedJob && isTerminalTrainingJob(selectedJob)
@@ -229,15 +227,10 @@ export function ControlPanel() {
     <div className="glass-panel content-card">
       <div className="card-header">
         <h3>
-          <i className="fa-solid fa-sliders" /> {mode === 'demo' ? '시뮬레이션 구성 및 제어' : '학습 구성 및 제어'}
+          <i className="fa-solid fa-sliders" /> 학습 구성 및 제어
         </h3>
       </div>
       <div className="card-body">
-        {mode === 'unconfigured' && (
-          <p className="deploy-empty" role="status">
-            {UNCONFIGURED_API_MESSAGE}
-          </p>
-        )}
         {(liveError || formError) && (
           <p className="text-red" role="alert">
             {formError ?? liveError}
@@ -252,7 +245,6 @@ export function ControlPanel() {
                 id="config-algorithm"
                 value={config.algorithm}
                 disabled={mode !== 'demo' || inputsDisabled}
-                title={mode !== 'demo' ? LIVE_ALGORITHM_REASON : undefined}
                 onChange={(e) => handleAlgorithm(e.target.value as Algorithm)}
               >
                 {ALGORITHM_OPTIONS.map((opt) => (
@@ -262,7 +254,6 @@ export function ControlPanel() {
                 ))}
               </select>
             </div>
-            {mode !== 'demo' && <p className="desc">{LIVE_ALGORITHM_REASON}</p>}
           </div>
 
           <Slider
@@ -344,7 +335,7 @@ export function ControlPanel() {
             type="button"
             className="btn btn-danger"
             disabled={mode !== 'demo'}
-            title={mode !== 'demo' ? LIVE_SIMULATION_RESET_REASON : undefined}
+            title={mode === 'live' ? LIVE_SIMULATION_RESET_REASON : undefined}
             onClick={reset}
           >
             <i className="fa-solid fa-rotate-left" /> 초기화
@@ -354,16 +345,16 @@ export function ControlPanel() {
         <details className="drift-settings-panel parity-advanced-section">
           <summary className="drift-settings-header">
             <span className="drift-settings-title">
-              <i className="fa-solid fa-sliders" /> 실제 학습 선행 조건 · 정제/학습 고급 필드
+              <i className="fa-solid fa-sliders" /> 학습 선행 조건 · 정제/학습 고급 필드
             </span>
             <i className="fa-solid fa-chevron-down drift-settings-chevron" aria-hidden="true" />
           </summary>
           <div className="drift-settings-body">
-            {mode !== 'live' && (
-              <p className="desc">{LIVE_TRAINING_JOB_CAPABILITY_REASON}</p>
+            {mode === 'demo' && (
+              <p className="desc">{SERVER_DATA_OFF_HINT}</p>
             )}
             <label className="control-group" htmlFor="control-live-training-job">
-              실제 학습 작업 선택
+              학습 작업 선택
             </label>
             <select
               id="control-live-training-job"

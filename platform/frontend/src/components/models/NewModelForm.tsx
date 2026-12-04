@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react'
 import { ALGORITHM_OPTIONS } from '@/constants/simulation'
 import { MAIN_MODEL_FIELD_IDS } from '@/lib/pipelineFields'
 import {
-  LIVE_DEMO_CAPABILITY_REASON,
-  LIVE_METRIC_FIELD_REASON,
+  SERVER_DATA_OFF_HINT,
   resolveUiDataMode,
-  UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
 import { resultKind, roundName, roundNumbers } from '@/lib/screenLabels'
 import { MODEL_PROJECTS, useModelStore } from '@/store/useModelStore'
@@ -76,11 +74,6 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
             : (event) => event.preventDefault()
       }
     >
-      {mode === 'unconfigured' && (
-        <p className="deploy-empty" role="status">
-          {UNCONFIGURED_API_MESSAGE}
-        </p>
-      )}
       <div className="model-form-grid">
         <div className="control-group">
           <label htmlFor="new-model-project">프로젝트</label>
@@ -89,7 +82,6 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               id="new-model-project"
               value={project}
               disabled={mainDisabled}
-              title={mainDisabled ? LIVE_DEMO_CAPABILITY_REASON : undefined}
               onChange={(e) => setProject(e.target.value)}
             >
               {MODEL_PROJECTS.map((p) => (
@@ -122,7 +114,6 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               id="new-model-algorithm"
               value={algorithm}
               disabled={mainDisabled}
-              title={mainDisabled ? LIVE_METRIC_FIELD_REASON : undefined}
               onChange={(e) => setAlgorithm(e.target.value as Algorithm)}
             >
               {ALGORITHM_OPTIONS.map((opt) => (
@@ -146,7 +137,6 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
             value={mode === 'demo' ? accuracy : ''}
             disabled={mainDisabled}
             placeholder={mainDisabled ? '—' : undefined}
-            title={mainDisabled ? LIVE_METRIC_FIELD_REASON : undefined}
             onChange={(e) => setAccuracy(e.target.value === '' ? '' : Number(e.target.value))}
           />
         </div>
@@ -161,7 +151,6 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
             value={mode === 'demo' ? rounds : ''}
             disabled={mainDisabled}
             placeholder={mainDisabled ? '—' : undefined}
-            title={mainDisabled ? LIVE_METRIC_FIELD_REASON : undefined}
             onChange={(e) => setRounds(e.target.value === '' ? '' : Number(e.target.value))}
           />
         </div>
@@ -189,10 +178,10 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               id="live-model-source"
               value={liveDraft.mode}
               disabled={liveDisabled || mode !== 'live'}
-              title={mode !== 'live' ? LIVE_DEMO_CAPABILITY_REASON : undefined}
+              title={mode === 'demo' ? SERVER_DATA_OFF_HINT : undefined}
               onChange={(event) => patchLive({ mode: event.target.value as 'training' | 'artifact' })}
             >
-              <option value="training">완료된 실제 학습 결과</option>
+              <option value="training">완료된 학습 결과</option>
               <option value="artifact">저장된 학습 결과 파일</option>
             </select>
           </div>
@@ -204,7 +193,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
               disabled={liveDisabled || mode !== 'live'}
               onChange={(event) => patchLive({ round_id: event.target.value })}
             >
-              <option value="">실제 결과를 선택하세요</option>
+              <option value="">결과를 선택하세요</option>
               {results.map((round) => (
                 <option key={round.round_id} value={round.round_id}>
                   {roundName(round, roundNumbers(results))}{resultKind(round)}
@@ -254,7 +243,7 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
           className="btn btn-primary"
           disabled={mode === 'demo' ? !demoCanSubmit : mode !== 'live' || pending}
         >
-          <i className="fa-solid fa-floppy-disk" /> {mode === 'demo' ? '모델 등록' : '실제 모델 등록'}
+          <i className="fa-solid fa-floppy-disk" /> 모델 등록
         </button>
       </div>
     </form>

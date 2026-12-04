@@ -44,7 +44,7 @@ async function mutate(path: string, body?: unknown, method: 'POST' | 'PUT' = 'PO
     const refreshed = await useServingStore.getState().poll()
     return current() && refreshed
   } catch (error) {
-    if (current()) useServingStore.setState({ error: error instanceof Error ? error.message : '실제 route 요청 실패' })
+    if (current()) useServingStore.setState({ error: error instanceof Error ? error.message : '요청 경로 호출 실패' })
     return false
   } finally {
     if (current()) useServingStore.setState({ pending: false })
@@ -80,7 +80,7 @@ export const useServingStore = create<ServingState>((set, get) => ({
       set({ routes, shadows, selected, comparison, events, error: null })
       return true
     } catch (error) {
-      if (current()) set({ error: error instanceof Error ? error.message : '실제 route 조회 실패' })
+      if (current()) set({ error: error instanceof Error ? error.message : '요청 경로 조회 실패' })
       return false
     }
   },

@@ -41,9 +41,8 @@ export function LiveTrainingScheduler() {
   const numbers = roundNumbers(rounds)
   useEffect(() => observe(), [observe])
   const error = formError ?? serverError
-  return <section className="job-scheduler" aria-label="실제 연합학습">
+  return <section className="job-scheduler" aria-label="연합학습">
     <h3>정제 출력으로 연속 학습</h3>
-    <p>첫 초기값에서 학습하고 다음 라운드는 직전 전역 결과를 사용합니다. 집계자도 자기 데이터로 학습하며 하위 결과는 실제 전송 후 합산합니다.</p>
     {error && <p role="alert" className="text-red">{error}</p>}
     <form className="silo-register-form" onSubmit={(event) => {
       event.preventDefault()
@@ -72,7 +71,7 @@ export function LiveTrainingScheduler() {
       </>}
     </article>)}
     {rounds.map((round) => <article key={round.round_id} className="glass-panel content-card">
-      <p>{roundName(round, numbers)} · {ROUND_STATUS_LABEL[round.status]} · 실제 표본 {round.total_samples}</p>
+      <p>{roundName(round, numbers)} · {ROUND_STATUS_LABEL[round.status]} · 표본 {round.total_samples}</p>
       {round.error && <p className="text-red">{round.error}</p>}
       <p>시작 모델: {roundStart(round, numbers)}</p>
       <LiveRoundResult round={round} />

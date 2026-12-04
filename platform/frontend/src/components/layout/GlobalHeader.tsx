@@ -26,7 +26,7 @@ export function GlobalHeader() {
             </span>
           </div>
           <div className="header-metric-card">
-            <span className="lbl">{mockEnabled ? '시뮬레이션 정확도' : '최근 학습 데이터 정확도'}</span>
+            <span className="lbl">{mockEnabled ? '정확도' : '최근 학습 데이터 정확도'}</span>
             <span className="val text-cyan">{mockEnabled ? formatPercent(accuracy) : actualAccuracy === null ? '-' : formatPercent(actualAccuracy)}</span>
           </div>
           <div className="header-metric-card">

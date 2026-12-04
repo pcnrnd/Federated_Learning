@@ -135,7 +135,7 @@ async function request(method: string, path: string, init: RequestInit): Promise
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  if (!API_BASE) throw new Error('VITE_API_BASE가 설정되지 않았습니다')
+  if (!API_BASE) throw new Error('서버 연결 설정이 필요합니다.')
 
   const res = await request('GET', path, { headers: buildHeaders(false) })
   if (!res.ok) throw await failedResponse('GET', path, res)
@@ -162,8 +162,8 @@ export function predictRegisteredRidge(name: string, version: string, inputs: un
 
 export async function apiMutation<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   // 숨겨진 폼/오래된 이벤트도 데모 모드에서는 실서버에 쓸 수 없다.
-  if (useSimulationStore.getState().mockEnabled) throw new Error('예시 데이터 표시 중에는 서버를 변경하지 않습니다')
-  if (!API_BASE) throw new Error('VITE_API_BASE가 설정되지 않았습니다')
+  if (useSimulationStore.getState().mockEnabled) throw new Error('서버 데이터 사용을 켠 뒤 다시 시도하세요.')
+  if (!API_BASE) throw new Error('서버 연결 설정이 필요합니다.')
 
   const res = await request(method, path, {
     headers: buildHeaders(body !== undefined),

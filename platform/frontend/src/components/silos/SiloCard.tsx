@@ -58,7 +58,7 @@ export function SiloCard({ silo }: SiloCardProps) {
           <span className={`silo-status-dot${overCount > 0 ? ' alert' : ''}${silo.serverId && (pollError || silo.sampleState !== 'fresh') ? ' unknown' : ''}`} />
           <h3>{silo.name}</h3>
           {childCount > 0 && (
-            <span className="silo-tier-badge" title="하위 노드의 로컬 집계를 담당합니다">
+            <span className="silo-tier-badge">
               <i className="fa-solid fa-sitemap" /> 로컬 집계자 {childCount}
             </span>
           )}

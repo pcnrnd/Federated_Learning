@@ -211,8 +211,8 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
     get().log(
       'system',
       enabled
-        ? '예시 데이터 시뮬레이션을 시작합니다.'
-        : '실서버 데이터 조회를 시작합니다.',
+        ? '서버 데이터 사용을 껐습니다.'
+        : '서버 데이터 사용을 켰습니다.',
     )
   },
 

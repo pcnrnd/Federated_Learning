@@ -55,6 +55,10 @@ test('요청은 실제 route에 전송하고 state/log에는 입력과 예측을
   expect(serialized).not.toContain('private-feature')
   expect(serialized).not.toContain('private-prediction')
   expect(store.getState().lastResponse?.deployment_id).toBe('real-primary')
+  const html = renderToStaticMarkup(<ServingRoutesPanel />)
+  expect(html).toContain('응답 버전 1.0.0 · 입력 1건')
+  expect(html).not.toContain('a'.repeat(32))
+  expect(html).not.toContain('/api/serving-routes/actual-route/predict')
 })
 
 test('모드 off/on 이후 늦은 mutation은 이전 실제 결과/오류/pending을 되살리지 않는다', async () => {

@@ -126,7 +126,7 @@ export function StrategyForm({ modelId, packaged }: StrategyFormProps) {
       </div>
 
       <div className="control-group">
-        <label htmlFor="deploy-port">컨테이너 내부 포트 (호스트 포트는 자동 할당)</label>
+        <label htmlFor="deploy-port">컨테이너 내부 포트</label>
         <input id="deploy-port" className="model-input" type="number" min={1} max={65535} value={inferencePort}
           onChange={(event) => setInferencePort(Number(event.target.value))} />
       </div>

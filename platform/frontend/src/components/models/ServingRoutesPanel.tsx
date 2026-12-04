@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { shortLocalTime } from '@/api/mappers'
 import { isLiveConfigured } from '@/api/client'
+import { SERVER_DATA_OFF_HINT } from '@/lib/uiMode'
 import { comparisonGate, servingInputs } from '@/lib/servingRequests'
 import { useModelStore } from '@/store/useModelStore'
 import { useServingStore } from '@/store/useServingStore'
@@ -63,16 +64,16 @@ export function ServingRoutesPanel() {
     })) as unknown as ServingGateDraft)
   }
   const head = <div className="deploy-card-head">
-    <h4><i className="fa-solid fa-route" /> 실제 요청 경로·그림자 비교</h4>
+    <h4><i className="fa-solid fa-route" /> 요청 경로·그림자 비교</h4>
   </div>
   if (!live) return <div className="deploy-card glass-panel serving-routes-panel">{head}
-    <div className="deploy-empty">실서버 데이터 조회 상태에서 요청 경로를 연결하고 관측할 수 있습니다.</div></div>
+    {mock && <div className="deploy-empty">{SERVER_DATA_OFF_HINT}</div>}</div>
   return <div className="deploy-card glass-panel serving-routes-panel">
     {head}
     {(state.error || draftError) && <p role="alert" className="text-red">{draftError ?? state.error}</p>}
     <div className="serving-routes-row">
       <div className="control-group">
-        <label htmlFor="serving-primary">실제 검증된 주 실행</label>
+        <label htmlFor="serving-primary">검증된 주 실행</label>
         <select id="serving-primary" className="model-input" value={primary} onChange={(event) => setPrimary(event.target.value)}>
           <option value="">선택하세요</option>
           {deployments.filter((value) => !value.isSchedule && value.state === 'done' && value.verifiedAt).map((value) =>
@@ -91,16 +92,15 @@ export function ServingRoutesPanel() {
       </select>
     </div>
     {route && <>
-      <p className="desc">요청 주소: <code>/api/serving-routes/{route.route_id}/predict</code></p>
       <p className="desc">주 실행 {deploymentLabel(route.primary_deployment_id)} · 그림자 {deploymentLabel(route.shadow_deployment_id)} · 복원용 대기 실행 {deploymentLabel(route.previous_deployment_id)}</p>
       <p className="desc">대기 실행은 복원용으로 유지됩니다. 경로 종료 후 정리 확인 전까지 실행 참조를 보존합니다.</p>
       <div className="serving-routes-row">
-        <input aria-label="그림자 모델 버전" className="model-input" value={version} placeholder="실제 등록된 비교 버전"
+        <input aria-label="그림자 모델 버전" className="model-input" value={version} placeholder="등록된 비교 버전"
           onChange={(event) => setVersion(event.target.value)} />
         <input aria-label="그림자 전송 비율" className="model-input serving-routes-ratio" type="number" min={0} max={100} value={mirror}
           onChange={(event) => setMirror(Number(event.target.value))} />
         <button type="button" className="model-action deploy" disabled={state.pending || !version.trim() || !!route.shadow_id || route.status === 'closed'
-          || !Number.isFinite(mirror) || mirror < 0 || mirror > 100} onClick={() => { void state.shadow(version.trim(), mirror) }}>실제 그림자 연결</button>
+          || !Number.isFinite(mirror) || mirror < 0 || mirror > 100} onClick={() => { void state.shadow(version.trim(), mirror) }}>그림자 연결</button>
       </div>
       <details className="drift-settings-panel parity-advanced-section">
         <summary className="drift-settings-header">
@@ -119,10 +119,10 @@ export function ServingRoutesPanel() {
       <textarea aria-label="일시적 예측 확인 입력" className="model-input" value={inputText}
         onChange={(event) => setInputText(event.target.value)} placeholder="JSON 입력 배열" />
       <div className="serving-routes-actions">
-        <button type="button" className="model-action deploy" disabled={state.pending || route.status === 'closed' || !inputText.trim()} onClick={predict}>실제 요청 전송</button>
+        <button type="button" className="model-action deploy" disabled={state.pending || route.status === 'closed' || !inputText.trim()} onClick={predict}>요청 전송</button>
       </div>
       <p className="desc">입력·예측 값은 저장하지 않습니다. 예측 차이는 정확도 지표가 아닙니다.</p>
-      {state.lastResponse && <p className="desc">요청 {state.lastResponse.request_id} · 실제 응답 버전 {state.lastResponse.version} · 입력 {state.lastResponse.input_count}건</p>}
+      {state.lastResponse && <p className="desc">응답 버전 {state.lastResponse.version} · 입력 {state.lastResponse.input_count}건</p>}
       {state.comparison && <>
         <p>구간 {shortLocalTime(state.comparison.window_start)} ~ {shortLocalTime(state.comparison.window_end)} · 동일 요청 비교 N={state.comparison.pairs}
           · 예측 차이 평균 {metric(state.comparison.mean_abs_difference)} · 진행 {state.comparison.pending} · 재시작 중단 {state.comparison.interrupted}</p>
@@ -135,7 +135,7 @@ export function ServingRoutesPanel() {
         <p>{state.comparison.gate_ready ? '관측 기준 충족 · 승격 시 현재 건강 상태를 다시 확인합니다' : state.comparison.gate_reasons.join(' · ')}</p>
       </>}
       <div className="serving-routes-actions">
-        <button type="button" className="model-action deploy" disabled={state.pending || !state.comparison?.gate_ready} onClick={() => { void state.action('promote') }}>실제 요청 경로 승격</button>
+        <button type="button" className="model-action deploy" disabled={state.pending || !state.comparison?.gate_ready} onClick={() => { void state.action('promote') }}>요청 경로 승격</button>
         <button type="button" className="model-action rollback" disabled={state.pending || route.status !== 'promoted'} onClick={() => { void state.action('rollback') }}>이전 정상 경로 복원</button>
         <button type="button" className="model-action remove" disabled={state.pending || route.status === 'closed'} onClick={() => { void state.action('close') }}>경로 종료·정리</button>
         {route.cleanup_pending && <button type="button" className="model-action" disabled={state.pending} onClick={() => { void state.action('cleanup') }}>미확인 정리 재시도</button>}
@@ -148,7 +148,7 @@ export function ServingRoutesPanel() {
         {['active', 'initializing', 'failed'].includes(value.status) && <button type="button" disabled={state.pending}
           onClick={() => { void state.shadowAction(value.shadow_id, 'abort') }}>{value.cleanup_pending ? '그림자 정리 재시도' : '그림자 중단'}</button>}
       </li>)}</ul>
-      <details><summary>실제 요청·오류 메타 기록</summary><ul>{state.events.map((event) => <li key={event.request_id}>
+      <details><summary>요청·오류 메타 기록</summary><ul>{state.events.map((event) => <li key={event.request_id}>
         {event.request_id} · {event.status} · {shortLocalTime(event.started_at)} · {Object.entries(event.roles).map(([role, value]) =>
           `${role}: ${value.version}/${value.status}/${metric(value.duration_ms)}ms/${value.error_code ?? '오류 없음'}`).join(' · ')}
       </li>)}</ul></details>

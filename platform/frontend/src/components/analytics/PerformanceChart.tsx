@@ -182,7 +182,7 @@ export function PerformanceChart() {
 
   const overlay =
     !mockEnabled && chartPoints.length === 0
-      ? '서버에서 수집된 성능 지표가 없습니다. 연결 상태와 실제 학습·관측 결과를 확인하세요.'
+      ? '서버에서 수집된 성능 지표가 없습니다. 연결 상태와 학습·관측 결과를 확인하세요.'
       : null
 
   const chartData =

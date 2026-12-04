@@ -52,11 +52,12 @@ beforeEach(() => {
 })
 afterEach(() => { releases.splice(0).forEach((release) => release()); vi.restoreAllMocks() })
 
-test('실제 PSI·N·버전·창·계보를 표시하고 데모의 90%를 대신 쓰지 않는다', async () => {
+test('PSI·N·버전·관측 창을 표시하고 내부 관측 ID를 숨긴다', async () => {
   await loaded()
   const content = html()
   for (const value of ['1.200000', 'ridge-model@2.1.0', '사일로1', '기준 N 101', '현재 N 203',
-    shortLocalTime('2026-10-20T00:11:00Z'), 'baseline-report', 'current-report', '실제 PSI 임계 초과']) expect(content).toContain(value)
+    shortLocalTime('2026-10-20T00:11:00Z'), '실제 PSI 임계 초과']) expect(content).toContain(value)
+  expect(content).not.toMatch(/baseline-report|current-report|관측 계보|경고 계보/)
   expect(content).not.toContain('90.0%')
   expect(content).toContain('백분율이 아닙니다')
 })
@@ -73,7 +74,7 @@ test.each(['missing_baseline', 'stale', 'invalid', 'insufficient'] as const)('%s
 test('빈 실제 응답은 데모나 정상값으로 채우지 않는다', async () => {
   fetch.mockResolvedValue({ configs: [], items: [], alerts: [] })
   await loaded()
-  expect(html()).toContain('아직 정상 여부를 판단할 수 없습니다')
+  expect(html()).not.toMatch(/수집 설정 또는|정상 여부를 판단/)
   expect(html()).not.toContain('1.200000')
 })
 
@@ -81,8 +82,8 @@ test('poll 실패는 이전 snapshot과 갱신 실패를 함께 보존한다', a
   await loaded(); fetch.mockRejectedValue(new Error('HTTP 503'))
   expect(await store.getState().pollLive()).toBe(false)
   expect(store.getState().liveRows).toEqual([row])
-  expect(html()).toContain('HTTP 503')
-  expect(html()).toContain('마지막 성공 조회값')
+  expect(html()).not.toContain('HTTP 503')
+  expect(html()).toContain('새로고침을 눌러 다시 조회하세요.')
   expect(html()).toContain('현재 판단 불가')
   expect(html()).not.toContain('1.200000')
 })

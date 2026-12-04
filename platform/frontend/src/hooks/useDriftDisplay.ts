@@ -65,7 +65,7 @@ export function useDriftDisplay(): DriftDisplay {
         scoreText: '—',
         fillPercent: 0,
         roundLabel: '—',
-        description: '수집 설정 또는 실제 관측이 없습니다.',
+        description: '',
         showRetrain: false,
         retrainDisabled: true,
         alertThresholdLine: 100,

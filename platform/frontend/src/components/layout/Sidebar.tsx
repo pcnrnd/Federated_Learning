@@ -20,7 +20,7 @@ export function Sidebar() {
   const activeTab = useSimulationStore((s) => s.activeTab)
   const mock = useSimulationStore((s) => s.mockEnabled)
   const status = useSimulationStore((s) => s.liveStatus)
-  const statusLabel = mock ? '시뮬레이션' : !isLiveConfigured() || status === 'error' ? '조회 실패'
+  const statusLabel = mock ? '조회 안 함' : !isLiveConfigured() || status === 'error' ? '조회 실패'
     : status === 'loading' ? '조회 중' : '조회 완료'
   const setActiveTab = useSimulationStore((s) => s.setActiveTab)
 

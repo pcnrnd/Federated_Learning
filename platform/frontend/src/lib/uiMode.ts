@@ -8,28 +8,14 @@ export function resolveUiDataMode(mockEnabled: boolean): UiDataMode {
 }
 
 export const LIVE_SIMULATION_RESET_REASON =
-  '실서버 모드에서는 초기화를 쓰지 않습니다. 실제 학습 작업 취소는 데이터 탭에서 하세요.'
-
-export const LIVE_ALGORITHM_REASON = '실서버 학습 방식은 서버의 학습 작업 설정을 따릅니다.'
-
-export const LIVE_METRIC_FIELD_REASON = '실서버 등록에는 정확도·라운드 수를 입력하지 않습니다.'
+  '학습 작업을 선택한 뒤 ‘선택 작업 취소’를 누르세요.'
 
 export const LIVE_CRON_FIELD_REASON =
-  '실서버 정제·학습 일정은 고급 설정의 최초 실행 시각·반복 주기를 사용합니다.'
+  '‘고급 · 정제 예약’에서 최초 실행 시각과 반복 주기를 정하세요.'
 
-export const LIVE_DEMO_CAPABILITY_REASON = '실서버 데이터 조회 상태에서 설정할 수 있습니다.'
+export const SERVER_DATA_OFF_HINT = '설정에서 서버 데이터 사용을 켜세요.'
 
-export const LIVE_NODE_TOGGLE_REASON = '등록 사일로 참여는 서버 그룹·학습 작업 설정으로 관리됩니다.'
-
-export const LIVE_NODE_RESTART_REASON = '사일로 프로세스 재시작은 이 화면에서 지원하지 않습니다.'
-
-export const UNCONFIGURED_API_MESSAGE =
-  '실데이터 API 주소 설정이 필요합니다. 환경 변수 VITE_API_BASE를 설정한 뒤 다시 시도하세요.'
-
-export const LIVE_JOB_SELECT_REASON = '일시정지·재개·취소할 실제 학습 작업을 먼저 선택하세요.'
-
-export const LIVE_TRAINING_JOB_CAPABILITY_REASON =
-  '실제 학습 작업 선택·취소는 실서버 데이터 조회 상태에서 사용할 수 있습니다.'
+export const LIVE_JOB_SELECT_REASON = '일시정지·재개·취소할 학습 작업을 먼저 선택하세요.'
 
 export const LIVE_TERMINAL_JOB_REASON =
-  '종료된 작업(완료·실패·취소)에는 일시정지·재개·취소·새 시작을 적용할 수 없습니다. 선택을 해제한 뒤 새 작업을 등록하세요.'
+  '종료된 작업에는 일시정지·재개·취소·새 시작을 적용할 수 없습니다. 선택을 해제한 뒤 새 작업을 등록하세요.'

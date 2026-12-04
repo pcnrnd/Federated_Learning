@@ -36,7 +36,7 @@ export function SiloResourceHistory() {
     {error ? <p role="alert" className="text-red">시계열 조회 실패: {error}</p> : points.length === 0 ? <div className="deploy-empty">수집된 표본이 없습니다. 수집 주기가 지나면 표시됩니다.</div> : <>
       <SiloTrendChart input={{ labels: points.map((p) => shortLocalTime(p.timestamp)), series: [{ siloId: target, values: points.map((p) => p.value === null ? null : p.value / divisor) }] }} yTitle={yTitle} connectGaps={false} />
       <p className="desc">수집 시각: {shortLocalTime(points[0].timestamp)} ~ {shortLocalTime(points[points.length - 1].timestamp)}. 미측정 표본은 선으로 연결하지 않습니다.</p>
-      {points.every((p) => p.value === null) && <p className="desc">이 구간에는 해당 지표의 측정값이 없습니다. 사일로 카드에서 측정 범위와 실제 사용량을 확인하세요.</p>}
+      {points.every((p) => p.value === null) && <p className="desc">이 구간에는 해당 지표의 측정값이 없습니다. 사일로 카드에서 측정 범위와 사용량을 확인하세요.</p>}
     </>}
   </section>
 }

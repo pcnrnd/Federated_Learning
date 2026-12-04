@@ -7,7 +7,7 @@ export function liveModelRequest(draft: LiveModelDraft) {
   const version = draft.version.trim()
   if (version && !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('버전은 1.0.0 형태로 입력하세요')
   if (draft.mode === 'training') {
-    if (!draft.round_id) throw new Error('완료된 실제 학습 결과를 선택하세요')
+    if (!draft.round_id) throw new Error('완료된 학습 결과를 선택하세요')
     return { endpoint: '/api/models/from-training', body: { round_id: draft.round_id, ...(version ? { version } : {}) } }
   }
   if (!draft.name.trim() || !version || !draft.weights_path.trim()) throw new Error('모델 이름·버전·학습 결과 파일 위치를 입력하세요')

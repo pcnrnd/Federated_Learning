@@ -67,7 +67,7 @@ export async function pollLiveData(): Promise<void> {
   })
   if (errors.length) {
     const detail = errors.join(' · ')
-    if (store.liveError !== detail) store.log('error', `실서버 조회 실패 — ${detail}`)
+    if (store.liveError !== detail) store.log('error', '서버 데이터 조회 실패')
     store.setLiveStatus('error', detail)
     if (!registrations || !usage || !limits || !groups) useSiloStore.getState().recordPollFailure(detail)
   } else {

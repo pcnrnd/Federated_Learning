@@ -1,5 +1,5 @@
 import { driftScopeKey, parseDriftDraft, type DriftPolicyDraft } from '@/lib/distributionDrift'
-import { LIVE_DEMO_CAPABILITY_REASON } from '@/lib/uiMode'
+import { SERVER_DATA_OFF_HINT, type UiDataMode } from '@/lib/uiMode'
 import { useMonitoringStore } from '@/store/useMonitoringStore'
 
 const fields: Array<{ key: keyof DriftPolicyDraft; label: string }> = [
@@ -10,21 +10,22 @@ const fields: Array<{ key: keyof DriftPolicyDraft; label: string }> = [
 ]
 
 interface LiveDriftPolicySectionProps {
-  disabled?: boolean
+  mode: UiDataMode
 }
 
 /** 실서버 PSI 정책 필드 — demo/unconfigured에서도 동일 레이아웃 유지 */
-export function LiveDriftPolicySection({ disabled = false }: LiveDriftPolicySectionProps) {
+export function LiveDriftPolicySection({ mode }: LiveDriftPolicySectionProps) {
   const state = useMonitoringStore()
   const row = state.liveRows.find((value) => driftScopeKey(value) === state.selectedScope)
   const parsed = row ? parseDriftDraft(row.config_id, state.policyDraft) : null
+  const disabled = mode !== 'live'
   const locked = disabled || state.livePending
 
   return (
     <details className="parity-advanced-section drift-settings-panel" open={false}>
-      <summary>실제 비교 정책</summary>
-      <div className="drift-settings-body" aria-label="실제 비교 정책">
-        {disabled && <p className="desc">{LIVE_DEMO_CAPABILITY_REASON}</p>}
+      <summary>비교 정책</summary>
+      <div className="drift-settings-body" aria-label="비교 정책">
+        {mode === 'demo' && <p className="desc">{SERVER_DATA_OFF_HINT}</p>}
         <div className="drift-settings-grid">
           {fields.map(({ key, label }) => (
             <div className="control-group" key={key}>
@@ -37,7 +38,7 @@ export function LiveDriftPolicySection({ disabled = false }: LiveDriftPolicySect
                 min={key === 'warning' ? 0 : undefined}
                 value={state.policyDraft[key]}
                 disabled={locked}
-                title={disabled ? LIVE_DEMO_CAPABILITY_REASON : undefined}
+                title={mode === 'demo' ? SERVER_DATA_OFF_HINT : undefined}
                 onChange={(event) => state.setPolicyDraft(key, event.target.value)}
               />
             </div>
@@ -70,7 +71,7 @@ export function LiveDriftPolicySection({ disabled = false }: LiveDriftPolicySect
             void state.chooseLiveBaseline()
           }}
         >
-          현재 실제 관측을 기준으로 선택
+          현재 관측을 기준으로 선택
         </button>
       </div>
     </details>

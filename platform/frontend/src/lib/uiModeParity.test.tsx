@@ -63,7 +63,7 @@ test('미설정 API에서도 ControlPanel·NewModelForm 공통 카드가 유지�
   const { ControlPanel } = await import('@/components/controls/ControlPanel')
   const { NewModelForm } = await import('@/components/models/NewModelForm')
   expect(renderToStaticMarkup(<ControlPanel />)).toContain('학습 구성 및 제어') // 실서버 쪽 화면에는 시뮬레이션이라 쓰지 않는다
-  expect(renderToStaticMarkup(<NewModelForm defaultProject="p" onClose={() => {}} />)).toContain('VITE_API_BASE')
+  expect(renderToStaticMarkup(<NewModelForm defaultProject="p" onClose={() => {}} />)).not.toContain('서버 연결 설정이 필요합니다.')
 })
 
 test('라이브 NodeCard 어댑터는 CPU 미수집을 대시로 렌더하고 IDLE 배지를 표시하지 않는다', async () => {
@@ -87,7 +87,7 @@ test('라이브 NodeCard 어댑터는 CPU 미수집을 대시로 렌더하고 ID
   expect(node.statusUnavailable).toBe(true)
   const html = renderToStaticMarkup(<NodeCard node={node} interactive={false} allNodes={[node]} />)
   expect(html).toContain('progress-text')
-  expect(html).toContain('— (미수집)')
+  expect(html).toContain('<p class="desc">-</p>')
   expect(html).toContain('status-unobserved')
   expect(html).not.toContain('>IDLE<')
 })
@@ -123,6 +123,17 @@ test('NewModelForm·UnifiedPipelineForm·Drift는 세 모드에서 동일 field 
     assertIds(controlHtml, CONTROL_TRAINING_FIELD_IDS)
     assertIds(controlHtml, CONTROL_CLEANING_FIELD_IDS)
     assertIds(controlHtml, CONTROL_LIVE_JOB_FIELD_IDS)
+    for (const rendered of [modelHtml, pipeHtml, driftHtml, controlHtml]) {
+      expect(rendered).not.toMatch(/시뮬레이션|예시|실서버|실데이터|VITE_/)
+    }
+    for (const rendered of [modelHtml, driftHtml, controlHtml]) {
+      expect(rendered.includes('설정에서 서버 데이터 사용을 켜세요.')).toBe(mock)
+    }
+    expect(modelHtml).not.toMatch(/id="new-model-project"[^>]*title=/)
+    expect(pipeHtml).not.toMatch(/id="new-job-target"[^>]*title=/)
+    expect(controlHtml.includes('학습 작업을 선택한 뒤 ‘선택 작업 취소’를 누르세요.')).toBe(!mock && Boolean(api))
+    expect(controlHtml).not.toContain('서버의 학습 작업 설정을 따릅니다')
+    expect(pipeHtml).not.toMatch(/title="[^"]*최초 실행 시각과 반복 주기/)
   }
 })
 

@@ -5,7 +5,7 @@ import {
   liveTrainingToSchedulerRows,
   type SchedulerRow,
 } from '@/lib/liveJobDisplay'
-import { resolveUiDataMode, UNCONFIGURED_API_MESSAGE } from '@/lib/uiMode'
+import { resolveUiDataMode } from '@/lib/uiMode'
 import { useDataStore } from '@/store/useDataStore'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
 import { useSiloStore } from '@/store/useSiloStore'
@@ -81,19 +81,14 @@ export function JobScheduler() {
 
   const emptyMessage =
     mode === 'unconfigured'
-      ? UNCONFIGURED_API_MESSAGE
+      ? null
       : mode === 'live'
-        ? '등록된 실서버 작업이 없습니다. 파이프라인 등록으로 정제·학습을 예약하세요.'
+        ? '파이프라인 등록에서 정제·학습을 예약하세요.'
         : '등록된 파이프라인 작업이 없습니다. “파이프라인 등록”으로 추가하세요.'
 
   return (
     <div className="job-scheduler">
       <div className="job-toolbar">
-        <span className="desc">
-          {mode === 'demo'
-            ? '의존성이 충족된 작업은 병렬로 동시에 실행됩니다.'
-            : '실서버 정제·연합학습 작업 상태입니다. 재예약·일시정지·취소는 행별 액션을 사용하세요.'}
-        </span>
         <div className="job-toolbar-actions">
           {mode === 'demo' && (
             <button
