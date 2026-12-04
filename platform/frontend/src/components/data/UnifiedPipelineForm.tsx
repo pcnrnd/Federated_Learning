@@ -1,3 +1,4 @@
+import { groupDisplayName } from '@/lib/siloResources'
 import { useState, type FormEvent } from 'react'
 import { CleaningFields } from '@/components/recipes/CleaningFields'
 import { TrainingModelFields } from '@/components/data/TrainingModelFields'
@@ -8,9 +9,7 @@ import {
 } from '@/lib/pipelineFields'
 import {
   LIVE_CRON_FIELD_REASON,
-  LIVE_DEMO_CAPABILITY_REASON,
   resolveUiDataMode,
-  UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
 import { CLEANING_STATUS_LABEL } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
@@ -98,11 +97,6 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
 
   return (
     <form className="model-form glass-panel" onSubmit={demoEditable ? submitDemo : (event) => event.preventDefault()}>
-      {mode === 'unconfigured' && (
-        <p className="deploy-empty" role="status">
-          {UNCONFIGURED_API_MESSAGE}
-        </p>
-      )}
 
       <div className="model-form-grid">
         <div className="control-group">
@@ -113,7 +107,6 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
             className="model-input"
             value={demoEditable ? name : liveDraft.job_id}
             disabled={mode === 'unconfigured'}
-            placeholder={demoEditable ? '예: 이상치 제거 (Outlier)' : '작업 이름'}
             onChange={(e) =>
               demoEditable ? setName(e.target.value) : patchLiveDraft({ job_id: e.target.value })
             }
@@ -121,7 +114,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
         </div>
 
         <div className="control-group">
-          <label htmlFor="new-job-schedule">스케줄 (cron / 주기)</label>
+          <label htmlFor="new-job-schedule">실행 일정</label>
           <input
             id="new-job-schedule"
             type="text"
@@ -129,7 +122,6 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
             value={demoEditable ? schedule : ''}
             disabled={!demoEditable}
             placeholder={demoEditable ? '0 * * * *' : '—'}
-            title={!demoEditable ? LIVE_CRON_FIELD_REASON : undefined}
             onChange={(e) => setSchedule(e.target.value)}
           />
           {!demoEditable && <p className="desc">{LIVE_CRON_FIELD_REASON}</p>}
@@ -142,7 +134,6 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
               id="new-job-target"
               value={target}
               disabled={!demoEditable}
-              title={!demoEditable ? LIVE_DEMO_CAPABILITY_REASON : undefined}
               onChange={(e) => setTarget(e.target.value)}
             >
               <option value={ALL_SILOS}>전체 사일로</option>
@@ -178,7 +169,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
       </div>
 
       <details id="pipe-cleaning-advanced" className="parity-advanced-section" open={cleaningOpen}>
-        <summary>고급 · 실서버 정제 예약</summary>
+        <summary>고급 · 정제 예약</summary>
         <div className="model-form-grid">
           <CleaningFields
             idPrefix="pipe-cleaning"
@@ -197,7 +188,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
               <option value="">그룹 선택</option>
               {groups.map((g) => (
                 <option key={g.group_id} value={g.group_id}>
-                  {g.group_id}
+                  {groupDisplayName(g)}
                 </option>
               ))}
             </select>
@@ -214,7 +205,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
       </details>
 
       <details id="pipe-training-advanced" className="parity-advanced-section">
-        <summary>고급 · 실서버 연합 학습</summary>
+        <summary>고급 · 연합 학습</summary>
         <div className="model-form-grid">
           <TrainingModelFields draft={trainingDraft} onChange={setTrainingDraft} disabled={!liveEditable} />
           <label className="control-group">
@@ -236,7 +227,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
               <option value="">그룹 선택</option>
               {groups.filter((group) => !group.aggregator_node_id).map((group) => (
                 <option key={group.group_id} value={group.group_id}>
-                  {group.group_id}
+                  {groupDisplayName(group)}
                 </option>
               ))}
             </select>

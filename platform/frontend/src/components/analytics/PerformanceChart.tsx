@@ -64,7 +64,7 @@ function buildChartOptions(t: ChartTheme): ChartOptions<'line'> {
         ticks: { color: t.text },
         title: {
           display: true,
-          text: '연합 학습 라운드 (Global Rounds)',
+          text: '연합 학습 라운드',
           color: t.text,
           font: { size: 11 },
         },
@@ -92,7 +92,7 @@ function buildChartOptions(t: ChartTheme): ChartOptions<'line'> {
         ticks: { color: t.text },
         title: {
           display: true,
-          text: '오차값 (Loss)',
+          text: '오차값',
           color: t.text,
           font: { size: 11 },
         },
@@ -141,7 +141,7 @@ export function PerformanceChart() {
         yAxisID: 'yAccuracy',
       },
       {
-        label: '글로벌 Loss',
+        label: '글로벌 오차',
         data: showPreview
           ? CHART_PREVIEW_POINTS.map((p) => p.loss)
           : chartPoints.map((p) => p.loss),
@@ -164,7 +164,7 @@ export function PerformanceChart() {
 
     if (showPreview) {
       datasets[0] = { ...datasets[0], label: '예상 정확도 추이' }
-      datasets[1] = { ...datasets[1], label: '예상 Loss 추이' }
+      datasets[1] = { ...datasets[1], label: '예상 오차 추이' }
     }
 
     // 서버 accuracy 조회에는 loss가 포함되지 않는다. 미관측 loss=0 선을 만들지 않는다.
@@ -182,7 +182,7 @@ export function PerformanceChart() {
 
   const overlay =
     !mockEnabled && chartPoints.length === 0
-      ? '서버에서 수집된 성능 지표가 없습니다. 연결 상태와 실제 학습·관측 결과를 확인하세요.'
+      ? '서버에서 수집된 성능 지표가 없습니다. 연결 상태와 학습·관측 결과를 확인하세요.'
       : null
 
   const chartData =

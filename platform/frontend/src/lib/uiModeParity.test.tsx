@@ -63,7 +63,7 @@ test('미설정 API에서도 ControlPanel·NewModelForm 공통 카드가 유지�
   const { ControlPanel } = await import('@/components/controls/ControlPanel')
   const { NewModelForm } = await import('@/components/models/NewModelForm')
   expect(renderToStaticMarkup(<ControlPanel />)).toContain('학습 구성 및 제어') // 실서버 쪽 화면에는 시뮬레이션이라 쓰지 않는다
-  expect(renderToStaticMarkup(<NewModelForm defaultProject="p" onClose={() => {}} />)).toContain('VITE_API_BASE')
+  expect(renderToStaticMarkup(<NewModelForm defaultProject="p" onClose={() => {}} />)).not.toContain('서버 연결 설정이 필요합니다.')
 })
 
 test('라이브 NodeCard 어댑터는 CPU 미수집을 대시로 렌더하고 IDLE 배지를 표시하지 않는다', async () => {
@@ -87,7 +87,7 @@ test('라이브 NodeCard 어댑터는 CPU 미수집을 대시로 렌더하고 ID
   expect(node.statusUnavailable).toBe(true)
   const html = renderToStaticMarkup(<NodeCard node={node} interactive={false} allNodes={[node]} />)
   expect(html).toContain('progress-text')
-  expect(html).toContain('— (미수집)')
+  expect(html).toContain('<p class="desc">-</p>')
   expect(html).toContain('status-unobserved')
   expect(html).not.toContain('>IDLE<')
 })
@@ -110,6 +110,9 @@ test('NewModelForm·UnifiedPipelineForm·Drift는 세 모드에서 동일 field 
 
     const modelHtml = renderToStaticMarkup(<NewModelForm defaultProject="p" onClose={() => {}} />)
     assertIds(modelHtml, MAIN_MODEL_FIELD_IDS)
+    expect(modelHtml).toContain('<label for="new-model-note">비고</label>')
+    expect(modelHtml).toContain('aria-describedby="new-model-note-hint"')
+    expect(modelHtml).toContain('<small id="new-model-note-hint">선택</small>')
 
     const pipeHtml = renderToStaticMarkup(<UnifiedPipelineForm onClose={() => {}} />)
     assertIds(pipeHtml, MAIN_PIPELINE_FIELD_IDS)
@@ -118,11 +121,25 @@ test('NewModelForm·UnifiedPipelineForm·Drift는 세 모드에서 동일 field 
 
     const driftHtml = renderToStaticMarkup(<DriftSettingsPanel />)
     assertIds(driftHtml, LIVE_DRIFT_POLICY_FIELD_IDS)
+    expect(driftHtml).toContain('<label for="live-drift-maxAge">현재 관측 유효시간</label>')
+    expect(driftHtml).toContain('aria-describedby="live-drift-maxAge-hint"')
+    expect(driftHtml).toContain('<small id="live-drift-maxAge-hint">초</small>')
 
     const controlHtml = renderToStaticMarkup(<ControlPanel />)
     assertIds(controlHtml, CONTROL_TRAINING_FIELD_IDS)
     assertIds(controlHtml, CONTROL_CLEANING_FIELD_IDS)
     assertIds(controlHtml, CONTROL_LIVE_JOB_FIELD_IDS)
+    for (const rendered of [modelHtml, pipeHtml, driftHtml, controlHtml]) {
+      expect(rendered).not.toMatch(/시뮬레이션|예시|실서버|실데이터|VITE_/)
+    }
+    for (const rendered of [modelHtml, driftHtml, controlHtml]) {
+      expect(rendered.includes('설정에서 서버 데이터 사용을 켜세요.')).toBe(mock)
+    }
+    expect(modelHtml).not.toMatch(/id="new-model-project"[^>]*title=/)
+    expect(pipeHtml).not.toMatch(/id="new-job-target"[^>]*title=/)
+    expect(controlHtml.includes('학습 작업을 선택한 뒤 ‘선택 작업 취소’를 누르세요.')).toBe(!mock && Boolean(api))
+    expect(controlHtml).not.toContain('서버의 학습 작업 설정을 따릅니다')
+    expect(pipeHtml).not.toMatch(/title="[^"]*최초 실행 시각과 반복 주기/)
   }
 })
 
@@ -186,6 +203,36 @@ test('UnifiedPipelineForm은 liveError·training store error를 각각 role=aler
   expect(html).toContain('학습 등록 실패')
 })
 
+test('정제 시도와 오류는 늦게 등록된 두 사일로를 두 화면에서 이름으로 구별한다', async () => {
+  await prepareMode(false, 'http://central')
+  const { mapCleaningJobs } = await import('@/api/mappers')
+  const { mapRegisteredSilos } = await import('@/lib/siloResources')
+  const { useDataStore } = await import('@/store/useDataStore')
+  const { useSiloStore } = await import('@/store/useSiloStore')
+  const { PipelineLiveResults } = await import('@/components/data/PipelineLiveResults')
+  const { LiveCleaningScheduler } = await import('@/components/data/LiveCleaningScheduler')
+  const sites = [
+    { silo_id: 'private-east', label: '동부 기관', error: '입력 누락' },
+    { silo_id: 'private-west', label: '서부 기관', error: '읽기 실패' },
+  ]
+  const mapped = mapCleaningJobs([{ job_id: 'job', recipe_name: 'r', recipe_version: '1', status: 'failed',
+    total_rows_in: 0, total_rows_out: 0, aggregated_counters: {}, dataset_label: '자료', updated_at: '',
+    shards: sites.map((site, index) => ({ shard_index: index, silo_id: site.silo_id, error: site.error,
+      attempt: index + 1, status: 'failed', rows_in: 0, rows_out: 0, step_counters: {} })) }])
+  useDataStore.getState().applyLiveCleaning(mapped.dataBySilo, mapped.jobs)
+  useSiloStore.setState({ silos: [] })
+  expect(renderToStaticMarkup(<PipelineLiveResults />)).toContain('사일로: 1회 (실패)')
+  const registrations = sites.map(({ silo_id, label }) => ({ silo_id, label, base_url: '', collect_interval_seconds: 15 }))
+  useSiloStore.setState({ silos: mapRegisteredSilos(registrations, [], [], []) })
+  for (const View of [PipelineLiveResults, LiveCleaningScheduler]) {
+    const html = renderToStaticMarkup(<View />)
+    expect(html).toContain('동부 기관: 1회 (실패) · 서부 기관: 2회 (실패)')
+    expect(html).toContain('동부 기관: 입력 누락')
+    expect(html).toContain('서부 기관: 읽기 실패')
+    expect(html).not.toMatch(/private-east|private-west|사일로: /)
+  }
+})
+
 test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더한다', async () => {
   const { useDataStore } = await import('@/store/useDataStore')
   const { useLiveTrainingStore } = await import('@/store/useLiveTrainingStore')
@@ -200,7 +247,7 @@ test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더
         totalRowsIn: 10,
         totalRowsOut: 8,
         counters: { filter: 2 },
-        errors: ['step failed'],
+        shards: [{ siloId: 'silo-1', statusLabel: '정제 실패', attempt: 1, error: 'step failed' }],
         updatedAt: '2026-01-01T00:00:00Z',
       },
     ],
@@ -216,6 +263,8 @@ test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더
         max_rounds: 2,
         current_round_id: 'round-1',
       },
+      { job_id: 'train-done', model_name: 'm', version: '1', status: 'completed',
+        rounds_completed: 2, max_rounds: 2, current_round_id: null },
     ],
     rounds: [
       {
@@ -246,6 +295,8 @@ test('PipelineLiveResults는 정제 카운터·라운드 결과 섹션을 렌더
   const html = renderToStaticMarkup(<PipelineLiveResults />)
   expect(html).toContain('<span class="cleanse-counter">단계 건수 2</span>') // 단계 코드는 화면에 두지 않는다
   expect(html).toContain('step failed')
+  expect(html).toContain('<h4>학습 train-done · 완료 · 2/2</h4>')
+  expect(html).not.toContain('<span class="drift-settings-title">학습 train-done')
   expect(html).toContain('결과 저장됨')
   expect(html).toContain('시작 모델: 이전 라운드 결과')
   for (const internal of ['res-1', 'abc', 'round-1', '>filter']) expect(html).not.toContain(internal)

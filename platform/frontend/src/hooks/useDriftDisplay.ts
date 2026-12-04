@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { MONITOR_PREVIEW_POINTS } from '@/constants/simulation'
-import { driftScopeKey } from '@/lib/distributionDrift'
+import { driftAction, driftScopeKey } from '@/lib/distributionDrift'
+import { useSiloName } from '@/hooks/useSiloName'
 import { resolveUiDataMode } from '@/lib/uiMode'
 import { useMonitoringStore } from '@/store/useMonitoringStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
@@ -34,6 +35,7 @@ export function useDriftDisplay(): DriftDisplay {
   const alertThreshold = useMonitoringStore((s) => s.alertThreshold)
   const liveRows = useMonitoringStore((s) => s.liveRows)
   const selectedScope = useMonitoringStore((s) => s.selectedScope)
+  const siloName = useSiloName()
   const mode = resolveUiDataMode(mockEnabled)
 
   return useMemo(() => {
@@ -49,9 +51,7 @@ export function useDriftDisplay(): DriftDisplay {
         scoreText: `${pct.toFixed(1)}%`,
         fillPercent: Math.min(100, pct),
         roundLabel: String(latest.round),
-        description: `기준 분포 대비 변화 점수 (라운드 ${latest.round})${
-          level === 'alert' ? ' — 재학습 검토 필요' : ''
-        }`,
+        description: level === 'alert' ? '재학습 검토 필요' : '기준 분포 대비 변화 점수',
         showRetrain: level !== 'ok',
         retrainDisabled: false,
         alertThresholdLine: alertThreshold,
@@ -65,7 +65,7 @@ export function useDriftDisplay(): DriftDisplay {
         scoreText: '—',
         fillPercent: 0,
         roundLabel: '—',
-        description: '수집 설정 또는 실제 관측이 없습니다.',
+        description: '',
         showRetrain: false,
         retrainDisabled: true,
         alertThresholdLine: 100,
@@ -89,11 +89,11 @@ export function useDriftDisplay(): DriftDisplay {
       level,
       scoreText: row.psi === null ? '—' : `PSI ${psiText}`,
       fillPercent: fill,
-      roundLabel: row.node_id,
-      description: row.reason || `${row.model_name}@${row.version} · ${row.feature}`,
+      roundLabel: siloName(row.node_id),
+      description: driftAction(row.state),
       showRetrain: level !== 'ok',
       retrainDisabled: true,
       alertThresholdLine: Math.min(100, critical * 100),
     }
-  }, [mode, monitorPoints, warnThreshold, alertThreshold, liveRows, selectedScope])
+  }, [mode, monitorPoints, warnThreshold, alertThreshold, liveRows, selectedScope, siloName])
 }

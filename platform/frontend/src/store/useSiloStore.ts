@@ -271,7 +271,7 @@ export const useSiloStore = create<SiloStore>((set, get) => ({
       )
     logToConsole(
       'server',
-      `[${silo.name}] 하위 노드를 [${parent.name}] 아래에 증설했습니다. (${silo.endpoint}, 수집주기 ${silo.collectIntervalSec}s)`,
+      `[${silo.name}] 하위 노드를 [${parent.name}] 아래에 증설했습니다.`,
     )
     return true
   },

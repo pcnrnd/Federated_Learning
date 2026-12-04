@@ -133,7 +133,7 @@ async function liveRestoreModel(modelId: string): Promise<void> {
     [key]: { fingerprint: modelId, requestId } } }))
   const ok = await liveModelMutation(() => apiPost('/api/deployments/restore-model', {
     name: identity.name, version: identity.version, request_id: requestId,
-  }), '선택한 모델 버전의 실제 복원 결과 반영')
+  }), '선택한 모델 버전의 복원 결과 반영')
   if (ok) useModelStore.setState((state) => {
     const { [key]: _completed, ...remaining } = state.liveDeploymentRequests
     return { liveDeploymentRequests: remaining }
@@ -301,7 +301,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
     if (!isLive()) return false
     try {
       const request = liveModelRequest(get().liveModelDraft)
-      return await liveModelMutation(() => apiPost(request.endpoint, request.body), '실제 모델 등록 반영')
+      return await liveModelMutation(() => apiPost(request.endpoint, request.body), '모델 등록 반영')
     } catch (error) {
       set({ liveModelError: error instanceof Error ? error.message : String(error) })
       return false
@@ -341,7 +341,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
 
   addModel: (input) => {
     if (isLive()) {
-      logToConsole('system', '실제 모델 등록에서 완료된 학습 결과나 저장된 모델 파일을 선택하세요.')
+      logToConsole('system', '모델 등록에서 완료된 학습 결과나 저장된 모델 파일을 선택하세요.')
       return
     }
     const model: ModelVersion = {
@@ -506,7 +506,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
   },
 
   retryDeployment: (id) => { if (isLive()) void liveModelMutation(() => apiPost(`/api/deployments/${id}/retry`), '동일 배포 회차 재시도 반영') },
-  stopDeployment: (id) => { if (isLive()) void liveModelMutation(() => apiPost(`/api/deployments/${id}/stop`), '실제 배포 정리 결과 반영') },
+  stopDeployment: (id) => { if (isLive()) void liveModelMutation(() => apiPost(`/api/deployments/${id}/stop`), '배포 정리 결과 반영') },
 
   triggerRetrain: (modelId?: string) => {
     if (isLive()) {

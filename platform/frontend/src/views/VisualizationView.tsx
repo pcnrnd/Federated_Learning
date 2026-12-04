@@ -20,7 +20,7 @@ import {
   type VizSnapshot,
 } from '@/hooks/useVisualizationData'
 import { layoutVizTopology } from '@/lib/vizTopology'
-import { UNCONFIGURED_API_MESSAGE, resolveUiDataMode } from '@/lib/uiMode'
+import { resolveUiDataMode } from '@/lib/uiMode'
 import { useModelStore } from '@/store/useModelStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
 import type { ModelVersion } from '@/types/simulation'
@@ -58,7 +58,7 @@ const BAR_MODES: Array<{ value: BarMode; label: string }> = [
 interface VizCardProps {
   icon: string
   title: string
-  desc: string
+  desc?: string
   toolbar?: ReactNode
   children: ReactNode
 }
@@ -70,7 +70,7 @@ function VizCard({ icon, title, desc, toolbar, children }: VizCardProps) {
         <h3>
           <i className={`fa-solid ${icon}`} /> {title}
         </h3>
-        <span className="desc">{desc}</span>
+        {desc && <span className="desc">{desc}</span>}
       </div>
       <div className="card-body">
         {toolbar && <div className="viz-toolbar">{toolbar}</div>}
@@ -119,9 +119,9 @@ function slot(
   key: VizChartKey,
   emptyText: string | null,
   render: () => ReactNode,
-  unconfiguredMessage?: string | null,
+  unconfigured: boolean,
 ): ReactNode {
-  if (unconfiguredMessage) return <Empty>{unconfiguredMessage}</Empty>
+  if (unconfigured) return null
   if (!snapshot || snapshot.loading.includes(key)) return <Empty>데이터를 불러오는 중입니다.</Empty>
   if (snapshot.failed.includes(key)) {
     return <Empty>데이터를 불러오지 못했습니다. 서버 연결을 확인해 주세요. 10초마다 다시 시도합니다.</Empty>
@@ -139,10 +139,10 @@ interface TrendCardProps {
   onModelChange: (id: string) => void
   metric: TrendMetricMeta
   onMetricChange: (metric: TrendMetric) => void
-  unconfiguredMessage?: string | null
+  unconfigured: boolean
 }
 
-function TrendCard({ snapshot, models, model, onModelChange, metric, onMetricChange, unconfiguredMessage }: TrendCardProps) {
+function TrendCard({ snapshot, models, model, onModelChange, metric, onMetricChange, unconfigured }: TrendCardProps) {
   const raw = snapshot?.data.trend
   const trend = useMemo(() => (raw ? mapTimeseriesToLines(raw, metric.scale) : null), [raw, metric.scale])
   const toolbar = (
@@ -165,13 +165,13 @@ function TrendCard({ snapshot, models, model, onModelChange, metric, onMetricCha
     </>
   )
   return (
-    <VizCard icon="fa-chart-line" title="사일로별 성능 추이" desc="Per-silo metric trend over time." toolbar={toolbar}>
+    <VizCard icon="fa-chart-line" title="사일로별 성능 추이" toolbar={toolbar}>
       {!model ? (
         <Empty>모델을 등록하면 사일로별 성능 추이를 볼 수 있습니다.</Empty>
       ) : (
         slot(snapshot, 'trend', trend?.series.length ? null : '사일로에서 지표 수집을 시작하면 추이가 표시됩니다.', () =>
           trend && <SiloTrendChart input={trend} yTitle={metric.yTitle} />,
-        unconfiguredMessage)
+        unconfigured)
       )}
     </VizCard>
   )
@@ -179,17 +179,17 @@ function TrendCard({ snapshot, models, model, onModelChange, metric, onMetricCha
 
 interface SnapshotCardProps {
   snapshot: VizSnapshot | null
-  unconfiguredMessage?: string | null
+  unconfigured: boolean
 }
 
-function ParticipationCard({ snapshot, unconfiguredMessage }: SnapshotCardProps) {
+function ParticipationCard({ snapshot, unconfigured }: SnapshotCardProps) {
   const raw = snapshot?.data.participation
   const grid = useMemo(() => (raw ? mapParticipation(raw) : null), [raw])
   return (
-    <VizCard icon="fa-table-cells" title="사일로 × 라운드 참여 매트릭스" desc="Which silos contributed to each training round.">
+    <VizCard icon="fa-table-cells" title="사일로 × 라운드 참여 매트릭스">
       {slot(snapshot, 'participation', grid?.columns.length ? null : '학습 라운드를 시작하면 사일로별 참여 현황이 표시됩니다.', () =>
         grid && <ParticipationHeatmap grid={grid} />,
-      unconfiguredMessage)}
+      unconfigured)}
     </VizCard>
   )
 }
@@ -200,10 +200,10 @@ interface BarCardProps {
   onModeChange: (mode: BarMode) => void
   resource: ResourceMetric
   onResourceChange: (metric: ResourceMetric) => void
-  unconfiguredMessage?: string | null
+  unconfigured: boolean
 }
 
-function BarCard({ snapshot, mode, onModeChange, resource, onResourceChange, unconfiguredMessage }: BarCardProps) {
+function BarCard({ snapshot, mode, onModeChange, resource, onResourceChange, unconfigured }: BarCardProps) {
   const roundBar = snapshot?.data.roundBar
   const resourceBar = snapshot?.data.resourceBar
   const isSamples = mode === 'samples'
@@ -230,7 +230,6 @@ function BarCard({ snapshot, mode, onModeChange, resource, onResourceChange, unc
     <VizCard
       icon="fa-chart-column"
       title="사일로 비교"
-      desc={isSamples ? '최근 완료 라운드에서 사일로별 데이터 수 기여입니다.' : '사일로별 현재 자원 사용률입니다.'}
       toolbar={toolbar}
     >
       {slot(snapshot, isSamples ? 'roundBar' : 'resourceBar', emptyText, () =>
@@ -241,7 +240,7 @@ function BarCard({ snapshot, mode, onModeChange, resource, onResourceChange, unc
             yMax={isSamples ? undefined : 100}
           />
         ),
-      unconfiguredMessage)}
+      unconfigured)}
     </VizCard>
   )
 }
@@ -250,10 +249,10 @@ interface HistogramCardProps {
   snapshot: VizSnapshot | null
   selected: string | null
   onBaselineChange: (key: string) => void
-  unconfiguredMessage?: string | null
+  unconfigured: boolean
 }
 
-function HistogramCard({ snapshot, selected, onBaselineChange, unconfiguredMessage }: HistogramCardProps) {
+function HistogramCard({ snapshot, selected, onBaselineChange, unconfigured }: HistogramCardProps) {
   const baselines = snapshot?.data.baselines ?? []
   const shown = snapshot?.data.histogram
   const input = useMemo(() => (shown ? mapHistogram(shown.payload) : null), [shown])
@@ -275,22 +274,22 @@ function HistogramCard({ snapshot, selected, onBaselineChange, unconfiguredMessa
     </div>
   )
   return (
-    <VizCard icon="fa-chart-simple" title="기준 분포" desc="Baseline feature distribution used for drift detection." toolbar={toolbar}>
+    <VizCard icon="fa-chart-simple" title="기준 분포" toolbar={toolbar}>
       {slot(snapshot, 'histogram', input?.values.length ? null : '기준 분포를 등록하면 피처별 분포가 표시됩니다.', () =>
         input && <BaselineHistogram input={input} feature={feature} />,
-      unconfiguredMessage)}
+      unconfigured)}
     </VizCard>
   )
 }
 
-function TopologyCard({ snapshot, unconfiguredMessage }: SnapshotCardProps) {
+function TopologyCard({ snapshot, unconfigured }: SnapshotCardProps) {
   const raw = snapshot?.data.topology
   const layout = useMemo(() => (raw ? layoutVizTopology(raw) : null), [raw])
   return (
-    <VizCard icon="fa-diagram-project" title="연합 토폴로지" desc="Central server, groups, aggregators, silos and running deployments.">
+    <VizCard icon="fa-diagram-project" title="연합 토폴로지">
       {slot(snapshot, 'topology', layout?.nodes.length ? null : '사일로를 등록하면 연합 구성이 표시됩니다.', () =>
         layout && <LiveTopology layout={layout} />,
-      unconfiguredMessage)}
+      unconfigured)}
     </VizCard>
   )
 }
@@ -319,8 +318,7 @@ export function VisualizationView() {
     baselineKey: selectedBaseline,
   })
 
-  const uiMode = resolveUiDataMode(mockEnabled)
-  const unconfiguredMessage = uiMode === 'unconfigured' ? UNCONFIGURED_API_MESSAGE : null
+  const unconfigured = resolveUiDataMode(mockEnabled) === 'unconfigured'
 
   return (
     <div className="tab-pane">
@@ -331,9 +329,9 @@ export function VisualizationView() {
         onModelChange={setModelId}
         metric={TREND_METRICS.find((m) => m.value === trendMetric) ?? TREND_METRICS[0]}
         onMetricChange={setTrendMetric}
-        unconfiguredMessage={unconfiguredMessage}
+        unconfigured={unconfigured}
       />
-      <ParticipationCard snapshot={snapshot} unconfiguredMessage={unconfiguredMessage} />
+      <ParticipationCard snapshot={snapshot} unconfigured={unconfigured} />
       <div className="viz-grid">
         <BarCard
           snapshot={snapshot}
@@ -341,11 +339,11 @@ export function VisualizationView() {
           onModeChange={setBarMode}
           resource={resourceMetric}
           onResourceChange={setResourceMetric}
-          unconfiguredMessage={unconfiguredMessage}
+          unconfigured={unconfigured}
         />
-        <HistogramCard snapshot={snapshot} selected={selectedBaseline} onBaselineChange={setSelectedBaseline} unconfiguredMessage={unconfiguredMessage} />
+        <HistogramCard snapshot={snapshot} selected={selectedBaseline} onBaselineChange={setSelectedBaseline} unconfigured={unconfigured} />
       </div>
-      <TopologyCard snapshot={snapshot} unconfiguredMessage={unconfiguredMessage} />
+      <TopologyCard snapshot={snapshot} unconfigured={unconfigured} />
     </div>
   )
 }

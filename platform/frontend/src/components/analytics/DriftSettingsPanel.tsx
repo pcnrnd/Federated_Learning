@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { isLiveConfigured } from '@/api/client'
 import { resolveUiDataMode } from '@/lib/uiMode'
 import { useMonitoringStore } from '@/store/useMonitoringStore'
 import { useModelStore } from '@/store/useModelStore'
@@ -9,11 +8,10 @@ import { LiveDriftPolicySection } from './LiveDriftPolicySection'
 export function DriftSettingsPanel() {
   const mockEnabled = useSimulationStore((state) => state.mockEnabled)
   const mode = resolveUiDataMode(mockEnabled)
-  const livePolicyDisabled = mode !== 'live' || !isLiveConfigured()
   return (
     <>
       <DemoDriftSettingsPanel demoOnly={mode !== 'demo'} />
-      <LiveDriftPolicySection disabled={livePolicyDisabled} />
+      <LiveDriftPolicySection mode={mode} />
     </>
   )
 }
@@ -54,7 +52,7 @@ function DemoDriftSettingsPanel({ demoOnly }: { demoOnly?: boolean }) {
       {expanded && (
         <div className="drift-settings-body">
           {demoOnly && (
-            <p className="desc">실서버 PSI 정책은 아래 실제 비교 정책 섹션에서 설정하세요.</p>
+            <p className="desc">비교 정책에서 PSI 경고값과 경보값을 설정하세요.</p>
           )}
           <div className="drift-settings-grid">
             <div className="control-group">

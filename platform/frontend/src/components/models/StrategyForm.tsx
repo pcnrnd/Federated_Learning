@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { DEPLOY_STRATEGY_META } from '@/constants/simulation'
 import { siloActionKey, siloDraftKey } from '@/lib/siloResources'
 import { parseDeploymentEnv } from '@/lib/deploymentRequests'
+import { SERVING_INPUT_HINT, servingInputs } from '@/lib/servingRequests'
 import { useModelStore } from '@/store/useModelStore'
 import { useSiloStore } from '@/store/useSiloStore'
 import type { DeployStrategy } from '@/types/simulation'
@@ -50,15 +51,12 @@ export function StrategyForm({ modelId, packaged }: StrategyFormProps) {
   const handleDeploy = () => {
     if (!canDeploy) return
     try {
-      const probeInputs: unknown = probeText.trim() ? JSON.parse(probeText) : undefined
-      if (probeInputs !== undefined && (!Array.isArray(probeInputs) || probeInputs.length === 0)) {
-        throw new Error('예측 확인 입력은 비어 있지 않은 JSON 배열로 입력하세요')
-      }
+      const probeInputs = probeText.trim() ? servingInputs(probeText) : undefined
       if (strategy === 'batch' && (!Number.isInteger(intervalSec) || intervalSec < 1)) {
         throw new Error('배포 주기는 양의 정수 초로 입력하세요')
       }
       createDeployment({ modelId, strategy, targetSiloIds, intervalSec,
-        env: parseDeploymentEnv(envText), probeInputs: probeInputs as unknown[] | undefined, inferencePort })
+        env: parseDeploymentEnv(envText), probeInputs, inferencePort })
       setDraftError(null)
     } catch (error) {
       setDraftError(error instanceof Error ? error.message : '배포 설정을 확인하세요')
@@ -94,15 +92,18 @@ export function StrategyForm({ modelId, packaged }: StrategyFormProps) {
 
       {strategy === 'batch' && (
         <div className="control-group">
-          <label htmlFor="deploy-interval">일괄 배포 주기 (초)</label>
-          <input
-            id="deploy-interval"
-            type="number"
-            className="model-input"
-            min={1}
-            value={intervalSec}
-            onChange={(e) => setIntervalSec(Number(e.target.value))}
-          />
+          <label htmlFor="deploy-interval">일괄 배포 주기</label>
+          <span className="input-with-unit">
+            <input
+              id="deploy-interval"
+              type="number"
+              className="model-input"
+              min={1}
+              value={intervalSec}
+              onChange={(e) => setIntervalSec(Number(e.target.value))}
+            />
+            <span>초</span>
+          </span>
         </div>
       )}
 
@@ -123,21 +124,21 @@ export function StrategyForm({ modelId, packaged }: StrategyFormProps) {
       </div>
 
       <div className="control-group">
-        <label htmlFor="deploy-port">컨테이너 내부 포트 (호스트 포트는 자동 할당)</label>
+        <label htmlFor="deploy-port">컨테이너 내부 포트</label>
         <input id="deploy-port" className="model-input" type="number" min={1} max={65535} value={inferencePort}
           onChange={(event) => setInferencePort(Number(event.target.value))} />
       </div>
 
       <div className="control-group">
-        <label htmlFor="deploy-env">환경변수 (한 줄에 KEY=value)</label>
+        <label htmlFor="deploy-env">환경변수 · 한 줄에 이름=값</label>
         <textarea id="deploy-env" className="model-input" value={envText} rows={3}
           onChange={(event) => setEnvText(event.target.value)} autoComplete="off" />
       </div>
       <div className="control-group">
-        <label htmlFor="deploy-probe">예측 확인 입력 (선택, JSON 배열)</label>
-        <textarea id="deploy-probe" className="model-input" value={probeText} rows={2}
+        <label htmlFor="deploy-probe">예측 확인 입력</label>
+        <textarea id="deploy-probe" className="model-input" value={probeText} placeholder={SERVING_INPUT_HINT} rows={2}
           onChange={(event) => setProbeText(event.target.value)} />
-        <p className="deploy-hint">입력 스키마가 없는 모델은 확인 입력이 필요합니다. 일괄 배포의 첫 실행은 지정 주기 후입니다.</p>
+        <p className="deploy-hint">입력 스키마가 없는 모델은 확인 입력이 필요합니다.</p>
       </div>
       {(draftError || serverError) && <p role="alert" className="deploy-hint">{draftError ?? serverError}</p>}
 

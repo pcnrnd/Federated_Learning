@@ -9,7 +9,7 @@ import { LiveRoundResult } from './LiveTrainingScheduler'
 
 const INTERNAL = /xgboost_v1|xgb-bagging|ridge_gradient|solver|flower|LiveTrainingScheduler|engine/i
 const visibleText = (html: string) => html.replace(/<[^>]*>/g, ' ')
-const draft: Record<string, string> = { ...initialTrainingDraftRecord(), job_id: 'learn', model_name: 'm', group_id: 'root',
+const draft: Record<string, string> = { ...initialTrainingDraftRecord(), job_id: 'learn', model_name: 'm', version: '1.0.0', group_id: 'root',
   cleaning_job_id: 'cleaned', features: 'grade, sex', target: 'obesity', initial: '0,0,0', min_contributions: '6' }
 const render = (value: Record<string, string>) =>
   renderToStaticMarkup(<TrainingModelFields draft={value} onChange={() => {}} disabled={false} />)

@@ -66,21 +66,21 @@ export function SettingsMenu() {
 
           <span className="settings-popover-title">데이터 소스</span>
           <div className="settings-row">
-            <span className="settings-row-label">데모 데이터 시뮬레이션</span>
+            <span className="settings-row-label">서버 데이터 사용</span>
             <label className="drift-toggle" htmlFor="settings-mock-toggle">
               <input
                 id="settings-mock-toggle"
                 type="checkbox"
-                aria-label="데모 데이터 사용"
-                checked={mockEnabled}
-                onChange={(e) => handleMockToggle(e.target.checked)}
+                aria-label="서버 데이터 사용"
+                checked={!mockEnabled}
+                onChange={(e) => handleMockToggle(!e.target.checked)}
               />
               <span className="drift-toggle-track" aria-hidden="true" />
             </label>
           </div>
-          {!mockEnabled && (
+          {!mockEnabled && !isLiveConfigured() && (
             <span className="settings-row-hint">
-              {isLiveConfigured() ? '실서버 API 데이터 표시' : '실데이터 API 주소 설정 필요'}
+              서버 연결 설정이 필요합니다.
             </span>
           )}
         </div>

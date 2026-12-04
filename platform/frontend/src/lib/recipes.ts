@@ -690,16 +690,33 @@ export function dryRunCount(value: number | null): string {
   return value.toLocaleString('ko-KR')
 }
 
-/** 보고 건수 이름을 설명표에서 찾는다. 원천 이름 자리는 그 이름을 붙이고, 그 밖의 자리 값은 붙이지 않는다. */
-export function counterLabel(entries: readonly StepCatalogEntry[], key: string): string {
+// 같은 원천은 한 결과의 모든 단계에서 같은 번호로 보인다.
+export function counterSourceNumbers(entries: readonly StepCatalogEntry[], keys: readonly string[]): Map<string, number> {
+  const prefixes = entries.flatMap((entry) => entry.counters
+    .filter((counter) => counter.key.endsWith('{source}'))
+    .map((counter) => counter.key.slice(0, -'{source}'.length)))
+  const sources = new Set<string>()
+  for (const key of keys) {
+    const prefix = prefixes.find((value) => key.startsWith(value))
+    if (prefix !== undefined) sources.add(key.slice(prefix.length))
+  }
+  return new Map([...sources].sort().map((source, index) => [source, index + 1]))
+}
+
+/** 보고된 원천 표 코드와 단계 코드에 표시 이름을 붙인다. */
+export function counterLabel(
+  entries: readonly StepCatalogEntry[], key: string, sources?: ReadonlyMap<string, number>,
+): string {
   for (const entry of entries) {
     for (const counter of entry.counters) {
       if (counter.key === key) return `${entry.label} · ${counter.label}`
       const at = counter.key.indexOf('{')
       if (at < 0 || !key.startsWith(counter.key.slice(0, at))) continue
-      return counter.key.includes('{source}')
-        ? `${entry.label} · ${counter.label} (${key.slice(at)})`
-        : `${entry.label} · ${counter.label}`
+      if (counter.key.includes('{source}')) {
+        const number = sources?.get(key.slice(at))
+        if (number !== undefined) return `${entry.label} · ${counter.label} · 원천 ${number}`
+      }
+      return `${entry.label} · ${counter.label}`
     }
   }
   return `${stepLabel(entries, key.split('.')[0] ?? '')} 건수`

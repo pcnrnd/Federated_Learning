@@ -63,4 +63,6 @@ test('silo-N 사일로는 서버 label과 관계없이 사일로N으로 표시�
   expect(siloDisplayName('silo-3', '데모 사일로 3')).toBe('사일로3')
   expect(siloDisplayName('silo-01', '실서버 기관')).toBe('사일로1')
   expect(siloDisplayName('hospital-A', '두 번째 기관')).toBe('두 번째 기관')
+  expect(siloDisplayName('hospital-A', ' hospital-A ')).toBe('사일로')
+  expect(siloDisplayName('hospital-A')).toBe('사일로')
 })

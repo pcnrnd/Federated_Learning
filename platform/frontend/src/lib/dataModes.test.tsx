@@ -73,19 +73,19 @@ test('DEMO의 8개 메뉴는 같은 모드의 입력을 표시하고 서버를 �
   const { mode } = await stores()
   mode.getState().setMockEnabled(true)
   const views = [
-    [(await import('@/views/DashboardView')).DashboardView, '시뮬레이션 구성'],
+    [(await import('@/views/DashboardView')).DashboardView, '학습 구성 및 제어'],
     [(await import('@/views/NodesView')).NodesView, '로컬 데이터'],
     [(await import('@/views/SilosView')).SilosView, '등록 사일로'],
     [(await import('@/views/DataView')).DataView, '원본 레코드'],
     [(await import('@/views/ModelsView')).ModelsView, '프로젝트3'],
     [(await import('@/views/AnalyticsView')).AnalyticsView, '데이터 드리프트'],
     [(await import('@/views/VisualizationView')).VisualizationView, '사일로 × 라운드 참여 매트릭스'],
-    [(await import('@/views/LogsView')).LogsView, '예시 데이터 시뮬레이션'],
+    [(await import('@/views/LogsView')).LogsView, '서버 데이터 사용을 껐습니다.'],
   ] as const
   for (const [View, label] of views) {
     const html = renderToStaticMarkup(<View />)
     expect(html).toContain(label)
-    expect(html).not.toContain('목 데이터')
+    expect(html).not.toMatch(/목 데이터|시뮬레이션|예시|실서버|실데이터|VITE_/)
   }
   expect(fetch).not.toHaveBeenCalled()
 })
@@ -97,8 +97,10 @@ test('OFF+API 미설정은 데모 폼·타이머 실행으로 fallback하지 않
   const { data, models } = await stores()
   const { JobScheduler } = await import('@/components/data/JobScheduler')
   const { NewModelForm } = await import('@/components/models/NewModelForm')
-  expect(renderToStaticMarkup(<JobScheduler />)).toContain('API 주소 설정이 필요')
-  expect(renderToStaticMarkup(<NewModelForm defaultProject="fixture" onClose={() => {}} />)).toContain('실데이터 API 주소 설정')
+  const { DataSourceStatus } = await import('@/components/layout/DataSourceStatus')
+  expect(renderToStaticMarkup(<DataSourceStatus />)).toContain('서버 연결 설정이 필요합니다.')
+  expect(renderToStaticMarkup(<JobScheduler />)).not.toContain('서버 연결 설정이 필요합니다.')
+  expect(renderToStaticMarkup(<NewModelForm defaultProject="fixture" onClose={() => {}} />)).not.toContain('서버 연결 설정이 필요합니다.')
   data.getState().addJob({ name: '가짜 실행 금지', schedule: '*', dependsOn: [] })
   models.getState().addModel({ project: 'fake', version: '1.0.0', algorithm: 'fedavg', accuracy: 99, rounds: 1 })
   expect(data.getState().jobs).toEqual([])
@@ -112,7 +114,7 @@ test('DEMO 쓰기 격리는 폼 조건뿐 아니라 store와 최종 API 호출�
   const { mode, data, silos, models } = await stores()
   mode.getState().setMockEnabled(true)
   const { apiMutation } = await import('@/api/client')
-  for (const method of ['POST', 'PUT', 'DELETE'] as const) await expect(apiMutation(method, '/api/models')).rejects.toThrow('서버를 변경하지 않습니다')
+  for (const method of ['POST', 'PUT', 'DELETE'] as const) await expect(apiMutation(method, '/api/models')).rejects.toThrow('서버 데이터 사용을 켠 뒤 다시 시도하세요.')
   expect(await data.getState().createLiveJob()).toBe(false)
   expect(await data.getState().rescheduleLiveJob('actual', '2026-10-20T00:00:00Z')).toBe(false)
   expect(await silos.getState().saveGroup({ group_id: 'actual', description: '', member_node_ids: [], aggregator_node_id: null }, false)).toBe(false)
@@ -205,14 +207,14 @@ test('API503·빈 응답은 fixture를 만들지 않고 다른 API의 실서버 
   await pollLiveData()
   expect(mode.getState().liveStatus).toBe('error')
   const { DataSourceStatus } = await import('@/components/layout/DataSourceStatus')
-  expect(renderToStaticMarkup(<DataSourceStatus />)).toContain('서버 조회 실패')
+  expect(renderToStaticMarkup(<DataSourceStatus />)).toContain('서버 데이터를 갱신하지 못했습니다. 연결 상태를 확인하세요.')
   expect(models.getState().models[0].project).toBe(serverModel.name)
   expect(silos.getState().silos[0].name).toBe('사일로1')
   expect(data.getState().jobs).toEqual([])
   vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/metrics?') ? { items: [], total: 0 } : []))))
   await pollLiveData()
   expect(mode.getState().liveStatus).toBe('empty')
-  expect(renderToStaticMarkup(<DataSourceStatus />)).toContain('등록·실행된 데이터가 없습니다')
+  expect(renderToStaticMarkup(<DataSourceStatus />)).toContain('사일로를 등록하고 정제·학습 작업을 실행하세요.')
   expect(models.getState().models).toEqual([])
   expect(silos.getState().silos).toEqual([])
   expect(data.getState().dataBySilo).toEqual({})
@@ -233,4 +235,33 @@ test.each(['accuracy', 'throughput_rps', 'latency_ms'])('다른 목록이 비어
     throughput: metric === 'throughput_rps' ? 45 : null, latency: metric === 'latency_ms' ? 45 : null, drift: 0 }])
   const { DataSourceStatus } = await import('@/components/layout/DataSourceStatus')
   expect(renderToStaticMarkup(<DataSourceStatus />)).not.toContain('실제 데이터가 없습니다')
+})
+
+test('머리말과 사이드바는 최근 학습 측정 및 실제 조회 상태를 반영한다', async () => {
+  const { mode } = await stores()
+  const { GlobalHeader } = await import('@/components/layout/GlobalHeader')
+  const { Sidebar } = await import('@/components/layout/Sidebar')
+  expect(renderToStaticMarkup(<GlobalHeader />)).toContain('최근 학습 데이터 정확도</span><span class="val text-cyan">-')
+  mode.getState().applyLiveSnapshot({ trainingAccuracy: 0 })
+  expect(renderToStaticMarkup(<GlobalHeader />)).toContain('0.00%')
+  for (const [state, text] of [['loading', '조회 중'], ['empty', '조회 완료'], ['ready', '조회 완료'], ['error', '조회 실패']] as const) {
+    mode.getState().setLiveStatus(state)
+    expect(renderToStaticMarkup(<Sidebar />)).toContain(text)
+  }
+})
+
+test('사일로 그룹은 설명이나 공통 이름으로 보이고 로그 태그는 한국어로 보인다', async () => {
+  const { mode, silos } = await stores()
+  const { SiloGroups } = await import('@/components/silos/SiloGroups')
+  const { LogConsole } = await import('@/components/logs/LogConsole')
+  silos.setState({ groups: [
+    { group_id: 'opaque-empty', description: '', member_node_ids: [], aggregator_node_id: null },
+    { group_id: 'opaque-named', description: '학생건강', member_node_ids: [], aggregator_node_id: null },
+  ] })
+  const html = renderToStaticMarkup(<SiloGroups />)
+  expect(html).toContain('class="silo-group-name">사일로 그룹')
+  expect(html).toContain('class="silo-group-name">학생건강')
+  expect(html).not.toContain('opaque-')
+  mode.getState().log('error', '요청을 확인하세요')
+  expect(renderToStaticMarkup(<LogConsole />)).toContain('[오류]')
 })

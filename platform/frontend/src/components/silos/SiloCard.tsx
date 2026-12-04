@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSiloStore } from '@/store/useSiloStore'
 import type { Silo, SiloThresholds } from '@/types/simulation'
-import { exceedsThreshold, siloActionKey, siloDraftKey } from '@/lib/siloResources'
+import { exceedsThreshold, siloActionKey, siloDraftKey, resourceDescription } from '@/lib/siloResources'
 
 interface SiloCardProps {
   silo: Silo
@@ -58,7 +58,7 @@ export function SiloCard({ silo }: SiloCardProps) {
           <span className={`silo-status-dot${overCount > 0 ? ' alert' : ''}${silo.serverId && (pollError || silo.sampleState !== 'fresh') ? ' unknown' : ''}`} />
           <h3>{silo.name}</h3>
           {childCount > 0 && (
-            <span className="silo-tier-badge" title="하위 노드의 로컬 집계를 담당합니다">
+            <span className="silo-tier-badge">
               <i className="fa-solid fa-sitemap" /> 로컬 집계자 {childCount}
             </span>
           )}
@@ -87,12 +87,12 @@ export function SiloCard({ silo }: SiloCardProps) {
       </div>
 
       {silo.serverId && <p className="silo-observation" role="status">
-        {silo.serverId} · {pollError ? '연결 실패 · 마지막 관측' : ({ fresh: '수집 중', stale: '수집 지연', uncollected: '미수집', unsupported: '측정 미지원', unverified: '측정 범위 확인 대기' } as const)[silo.sampleState ?? 'uncollected']}
+        {pollError ? '연결 실패 · 마지막 관측' : ({ fresh: '수집 중', stale: '수집 지연', uncollected: '미수집', unsupported: '측정 미지원', unverified: '측정 범위 확인 대기' } as const)[silo.sampleState ?? 'uncollected']}
         {silo.lastSampleAt && <> · <time dateTime={silo.lastSampleAt}>{new Date(silo.lastSampleAt).toLocaleString()}</time></>}
       </p>}
       {silo.resourceGate && <p className="silo-observation">자원 판정: {({ unknown: '필수 관측 대기', unmonitored: '활성 임계 감시 없음', available: '관측 임계 이내', over_budget: '임계 초과' } as const)[silo.resourceGate]}</p>}
       {(silo.cpuCores != null || silo.memUsedBytes != null) && <p className="silo-observation">
-        {silo.cpuCores != null && <>CPU {silo.cpuCores.toFixed(3)} core · </>}
+        {silo.cpuCores != null && <>CPU {silo.cpuCores.toFixed(3)}코어 · </>}
         {silo.memUsedBytes != null && <>메모리 {(silo.memUsedBytes / 1048576).toFixed(1)} MiB</>}
       </p>}
 
@@ -105,7 +105,7 @@ export function SiloCard({ silo }: SiloCardProps) {
         {METRIC_META.map((m) => (
           <div key={m.key}>
             <ResourceBar label={m.label} value={silo[m.key]} threshold={silo.thresholds[m.key]} />
-            {silo.serverId && <p className="silo-scope">{silo.measurementScope?.[m.key] ?? silo.unavailable?.[m.key] ?? '측정 범위 미확인'}{silo.thresholds[m.key] === null ? ' · 임계 미설정' : silo.capabilities?.[`${m.key}_pct`] === false ? ' · 미지원 임계 감시 비활성' : ''}</p>}
+            {silo.serverId && <p className="silo-scope">{resourceDescription(silo.measurementScope?.[m.key] ?? silo.unavailable?.[m.key])}{silo.thresholds[m.key] === null ? ' · 임계 미설정' : silo.capabilities?.[`${m.key}_pct`] === false ? ' · 미지원 임계 감시 비활성' : ''}</p>}
           </div>
         ))}
       </div>

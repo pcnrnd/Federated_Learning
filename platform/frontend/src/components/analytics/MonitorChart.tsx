@@ -53,7 +53,7 @@ function buildChartOptions(t: ChartTheme): ChartOptions<'line'> {
         ticks: { color: t.text },
         title: {
           display: true,
-          text: '연합 학습 라운드 (Global Rounds)',
+          text: '연합 학습 라운드',
           color: t.text,
           font: { size: 11 },
         },
@@ -139,7 +139,7 @@ export function MonitorChart() {
 
   const overlay =
     !mockEnabled && monitorPoints.length === 0
-      ? '서버에서 수집된 처리량·지연 지표가 없습니다. 연결 상태와 실제 예측 요청을 확인하세요.'
+      ? '서버에서 수집된 처리량·지연 지표가 없습니다. 연결 상태와 예측 요청을 확인하세요.'
       : null
 
   const chartData =

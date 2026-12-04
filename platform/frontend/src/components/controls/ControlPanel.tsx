@@ -1,3 +1,4 @@
+import { groupDisplayName } from '@/lib/siloResources'
 import { useEffect, useState } from 'react'
 import type { TrainingJobApi } from '@/api/client'
 import { isLiveConfigured } from '@/api/client'
@@ -7,17 +8,16 @@ import { liveTrainingRequest } from '@/lib/liveTraining'
 import { CleaningFields } from '@/components/recipes/CleaningFields'
 import {
   initialTrainingDraftRecord,
+  trainingFieldHint,
   TRAINING_FORM_FIELDS,
 } from '@/lib/pipelineFields'
 import { trainingJobActionPath } from '@/lib/trainingJobPaths'
 import {
-  LIVE_ALGORITHM_REASON,
   LIVE_JOB_SELECT_REASON,
   LIVE_SIMULATION_RESET_REASON,
   LIVE_TERMINAL_JOB_REASON,
-  LIVE_TRAINING_JOB_CAPABILITY_REASON,
+  SERVER_DATA_OFF_HINT,
   resolveUiDataMode,
-  UNCONFIGURED_API_MESSAGE,
 } from '@/lib/uiMode'
 import { CLEANING_STATUS_LABEL, TRAINING_JOB_STATUS_LABEL } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
@@ -203,18 +203,18 @@ export function ControlPanel() {
           ? '선택 작업 재개'
           : selectedJob && isTerminalTrainingJob(selectedJob)
             ? '종료된 작업 선택됨'
-            : '실제 학습 시작'
+            : '학습 시작'
 
   const roundDisplay = selectedJob
     ? `${selectedJob.rounds_completed}/${selectedJob.max_rounds}`
     : String(currentRound)
 
   const jobSelectDisabled = liveJobControlsDisabled
-  const jobSelectTitle = mode !== 'live' ? LIVE_TRAINING_JOB_CAPABILITY_REASON : undefined
+  const jobSelectTitle = mode === 'demo' ? SERVER_DATA_OFF_HINT : undefined
   const cancelDisabled = liveJobControlsDisabled || !selectedJob || !isManageableTrainingJob(selectedJob)
   const cancelTitle =
     mode !== 'live'
-      ? LIVE_TRAINING_JOB_CAPABILITY_REASON
+      ? jobSelectTitle
       : !selectedJob
         ? LIVE_JOB_SELECT_REASON
         : selectedJob && isTerminalTrainingJob(selectedJob)
@@ -227,16 +227,10 @@ export function ControlPanel() {
     <div className="glass-panel content-card">
       <div className="card-header">
         <h3>
-          <i className="fa-solid fa-sliders" /> {mode === 'demo' ? '시뮬레이션 구성 및 제어' : '학습 구성 및 제어'}
+          <i className="fa-solid fa-sliders" /> 학습 구성 및 제어
         </h3>
-        <span className="desc">{mode === 'demo' ? 'Simulation Settings' : 'Training Settings'}</span>
       </div>
       <div className="card-body">
-        {mode === 'unconfigured' && (
-          <p className="deploy-empty" role="status">
-            {UNCONFIGURED_API_MESSAGE}
-          </p>
-        )}
         {(liveError || formError) && (
           <p className="text-red" role="alert">
             {formError ?? liveError}
@@ -245,13 +239,12 @@ export function ControlPanel() {
 
         <div className="control-grid-vertical">
           <div className="control-group">
-            <label htmlFor="config-algorithm">합산 알고리즘 (Aggregation Method)</label>
+            <label htmlFor="config-algorithm">합산 알고리즘</label>
             <div className="select-wrapper">
               <select
                 id="config-algorithm"
                 value={config.algorithm}
                 disabled={mode !== 'demo' || inputsDisabled}
-                title={mode !== 'demo' ? LIVE_ALGORITHM_REASON : undefined}
                 onChange={(e) => handleAlgorithm(e.target.value as Algorithm)}
               >
                 {ALGORITHM_OPTIONS.map((opt) => (
@@ -261,12 +254,11 @@ export function ControlPanel() {
                 ))}
               </select>
             </div>
-            {mode !== 'demo' && <p className="desc">{LIVE_ALGORITHM_REASON}</p>}
           </div>
 
           <Slider
             id="config-rounds"
-            label="총 연합 라운드 수 (Global Rounds)"
+            label="총 연합 라운드 수"
             value={config.totalRounds}
             min={CONFIG_BOUNDS.rounds.min}
             max={CONFIG_BOUNDS.rounds.max}
@@ -277,7 +269,7 @@ export function ControlPanel() {
 
           <Slider
             id="config-epochs"
-            label="로컬 학습 반복 횟수 (Local Epochs)"
+            label="로컬 학습 반복 횟수"
             value={config.localEpochs}
             min={CONFIG_BOUNDS.epochs.min}
             max={CONFIG_BOUNDS.epochs.max}
@@ -288,7 +280,7 @@ export function ControlPanel() {
 
           <Slider
             id="config-lr"
-            label="로컬 학습률 (Learning Rate)"
+            label="로컬 학습률"
             value={config.learningRate}
             min={CONFIG_BOUNDS.learningRate.min}
             max={CONFIG_BOUNDS.learningRate.max}
@@ -343,7 +335,7 @@ export function ControlPanel() {
             type="button"
             className="btn btn-danger"
             disabled={mode !== 'demo'}
-            title={mode !== 'demo' ? LIVE_SIMULATION_RESET_REASON : undefined}
+            title={mode === 'live' ? LIVE_SIMULATION_RESET_REASON : undefined}
             onClick={reset}
           >
             <i className="fa-solid fa-rotate-left" /> 초기화
@@ -353,16 +345,16 @@ export function ControlPanel() {
         <details className="drift-settings-panel parity-advanced-section">
           <summary className="drift-settings-header">
             <span className="drift-settings-title">
-              <i className="fa-solid fa-sliders" /> 실제 학습 선행 조건 · 정제/학습 고급 필드
+              <i className="fa-solid fa-sliders" /> 학습 선행 조건 · 정제/학습 고급 필드
             </span>
             <i className="fa-solid fa-chevron-down drift-settings-chevron" aria-hidden="true" />
           </summary>
           <div className="drift-settings-body">
-            {mode !== 'live' && (
-              <p className="desc">{LIVE_TRAINING_JOB_CAPABILITY_REASON}</p>
+            {mode === 'demo' && (
+              <p className="desc">{SERVER_DATA_OFF_HINT}</p>
             )}
             <label className="control-group" htmlFor="control-live-training-job">
-              실제 학습 작업 선택
+              학습 작업 선택
             </label>
             <select
               id="control-live-training-job"
@@ -375,7 +367,7 @@ export function ControlPanel() {
                 setSelectedJobId(event.target.value)
               }}
             >
-              <option value="">작업 선택 (일시정지·재개·취소에 필요)</option>
+              <option value="">작업 선택</option>
               {liveJobs.map((job) => (
                 <option key={job.job_id} value={job.job_id}>
                   {job.job_id} · {TRAINING_JOB_STATUS_LABEL[job.status]} · {job.rounds_completed}/{job.max_rounds}
@@ -409,6 +401,7 @@ export function ControlPanel() {
                 <label key={key} className="control-group">
                   {label}
                   <input
+                    aria-describedby={trainingFieldHint(key) ? `control-hint-${key}` : undefined}
                     id={`control-training-${key}`}
                     className="model-input"
                     value={value}
@@ -416,6 +409,7 @@ export function ControlPanel() {
                     title={sliderBound ? '메인 슬라이더와 연동됩니다.' : undefined}
                     onChange={(event) => patchDraft({ [key]: event.target.value })}
                   />
+                  {trainingFieldHint(key) && <small id={`control-hint-${key}`}>{trainingFieldHint(key)}</small>}
                 </label>
               )
             })}
@@ -440,7 +434,7 @@ export function ControlPanel() {
                   .filter((group) => !group.aggregator_node_id)
                   .map((group) => (
                     <option key={group.group_id} value={group.group_id}>
-                      {group.group_id}
+                      {groupDisplayName(group)}
                     </option>
                   ))}
               </select>

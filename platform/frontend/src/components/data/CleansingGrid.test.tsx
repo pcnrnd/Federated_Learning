@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { StepCatalogApi } from '@/api/client'
 import contractJson from '../../../../backend/tests/contracts/cleaning_steps.json'
 import { CleansingGrid, COUNTER_PREVIEW_LIMIT, CounterList } from '@/components/data/CleansingGrid'
-import { RECIPE_STEP_CODES, cachedStepCatalog, counterLabel, loadStepCatalog } from '@/lib/recipes'
+import { RECIPE_STEP_CODES, cachedStepCatalog, counterLabel, counterSourceNumbers, loadStepCatalog } from '@/lib/recipes'
 import type { SiloData } from '@/types/simulation'
 
 vi.mock('@/api/client', async (actual) => ({
@@ -72,7 +72,7 @@ describe('CleansingGrid step counters', () => {
     expect(chips).toEqual(
       Object.entries(HVC_COUNTERS)
         .slice(0, COUNTER_PREVIEW_LIMIT)
-        .map(([step, n]) => `${counterLabel(cachedStepCatalog(), step)} ${n.toLocaleString('ko-KR')}`),
+        .map(([step, n]) => `${counterLabel(cachedStepCatalog(), step, counterSourceNumbers(cachedStepCatalog(), Object.keys(HVC_COUNTERS)))} ${n.toLocaleString('ko-KR')}`),
     )
     expect(html).toContain(`+${24 - COUNTER_PREVIEW_LIMIT} 더 보기`)
     expect(html).toContain('aria-expanded="false"')
@@ -97,12 +97,12 @@ describe('CleansingGrid step counters', () => {
     expect(html.indexOf('cleanse-counters')).toBeGreaterThan(html.indexOf('정제 완료'))
   })
 
-  test('chips show deck step names, never step codes, and a source name only for per-source counters', () => {
+  test('chips show deck step names, never step codes, and hide source table codes in per-source counters', () => {
     const html = renderToStaticMarkup(<CleansingGrid siloData={[silo()]} />)
 
     expect(counterChips(html)[0]).toBe('형식 맞춤 · 형식 변환 실패 수 4')
     expect(renderToStaticMarkup(<CounterList counters={{ 'map_schema.rows.period_a': 189 }} />))
-      .toContain('형식 맞춤 · 원천별 변환 행 수 (period_a) 189')
+      .toContain('형식 맞춤 · 원천별 변환 행 수 · 원천 1 189')
     for (const code of RECIPE_STEP_CODES) expect(html).not.toContain(code)
   })
 

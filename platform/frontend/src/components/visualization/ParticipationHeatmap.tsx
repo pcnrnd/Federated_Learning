@@ -1,6 +1,7 @@
+import { useSiloName } from '@/hooks/useSiloName'
 import type { CSSProperties } from 'react'
 import type { ParticipationStatus, TrainingRoundSummary } from '@/api/client'
-import type { ParticipationCell, ParticipationGrid } from '@/api/mappers'
+import { shortLocalTime, type ParticipationCell, type ParticipationGrid } from '@/api/mappers'
 import { siloColorVar } from '@/lib/chartTheme'
 
 /** 칸 상태 — 색만으로 구분하지 않도록 칸 안에 글자를 함께 쓴다 */
@@ -37,6 +38,7 @@ interface ParticipationHeatmapProps {
 
 /** 사일로 × 라운드 참여 매트릭스 (표 격자 히트맵). 제출 칸은 표본수가 많을수록 진하다 */
 export function ParticipationHeatmap({ grid }: ParticipationHeatmapProps) {
+  const siloName = useSiloName()
   return (
     <>
       <div className="viz-legend" aria-label="칸 상태 범례">
@@ -56,7 +58,7 @@ export function ParticipationHeatmap({ grid }: ParticipationHeatmapProps) {
                 <th
                   key={col.roundId}
                   scope="col"
-                  title={`${col.label}\n${col.createdAt}`}
+                  title={`${col.label}\n${shortLocalTime(col.createdAt)}`}
                 >
                   <span className="viz-heatmap-round">{col.label}</span>
                   <span className="viz-heatmap-round-status">
@@ -71,7 +73,7 @@ export function ParticipationHeatmap({ grid }: ParticipationHeatmapProps) {
               <tr key={row.siloId}>
                 <th scope="row">
                   <span className="viz-swatch" style={{ background: siloColorVar(row.siloId) }} />
-                  {row.siloId}
+                  {siloName(row.siloId)}
                 </th>
                 {row.cells.map((cell, i) => (
                   <td
@@ -82,7 +84,7 @@ export function ParticipationHeatmap({ grid }: ParticipationHeatmapProps) {
                         ? ({ '--viz-intensity': cell.intensity } as CSSProperties)
                         : undefined
                     }
-                    title={`${row.siloId} · ${grid.columns[i]?.label ?? ''} · ${STATUS_META[cell.status].label}${cell.value !== null ? ` ${cell.value.toLocaleString()}건` : ''}`}
+                    title={`${siloName(row.siloId)} · ${grid.columns[i]?.label ?? ''} · ${STATUS_META[cell.status].label}${cell.value !== null ? ` ${cell.value.toLocaleString()}건` : ''}`}
                   >
                     {cellText(cell)}
                   </td>

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { apiGet, apiMutation, isLiveConfigured } from '@/api/client'
+import { apiGet, apiMutation, isLiveConfigured, statusMessage } from '@/api/client'
+import { promotionReasonLabels } from '@/lib/servingRequests'
 import { newDeploymentRequestId } from '@/lib/deploymentRequests'
 import { useSimulationStore } from './useSimulationStore'
 import type { ServingComparison, ServingEvent, ServingGate, ServingRoute, ServingShadow } from '@/types/simulation'
@@ -10,7 +11,7 @@ interface ServingState {
   selected: string | null
   comparison: ServingComparison | null
   events: ServingEvent[]
-  error: string | null
+  error: string | string[] | null
   pending: boolean
   generation: number
   pollSequence: number
@@ -44,7 +45,17 @@ async function mutate(path: string, body?: unknown, method: 'POST' | 'PUT' = 'PO
     const refreshed = await useServingStore.getState().poll()
     return current() && refreshed
   } catch (error) {
-    if (current()) useServingStore.setState({ error: error instanceof Error ? error.message : '실제 route 요청 실패' })
+    if (current()) {
+      const status = error instanceof Error && 'status' in error ? error.status : undefined
+      const promoting = path.endsWith('/promote')
+      let message: string | string[] = promoting ? '연결 상태를 확인한 뒤 다시 시도하세요' : '요청 경로 상태를 확인하고 다시 시도하세요'
+      if (promoting && error instanceof Error && status === 409) {
+        message = promotionReasonLabels([error.message])
+      } else if (typeof status === 'number') {
+        message = statusMessage(status)
+      }
+      useServingStore.setState({ error: message })
+    }
     return false
   } finally {
     if (current()) useServingStore.setState({ pending: false })
@@ -79,8 +90,8 @@ export const useServingStore = create<ServingState>((set, get) => ({
       if (!current()) return false
       set({ routes, shadows, selected, comparison, events, error: null })
       return true
-    } catch (error) {
-      if (current()) set({ error: error instanceof Error ? error.message : '실제 route 조회 실패' })
+    } catch {
+      if (current()) set({ error: '요청 경로를 다시 조회하세요' })
       return false
     }
   },

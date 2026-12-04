@@ -25,7 +25,7 @@ export function RecipeList({ summaries, selectedName, loading, loadError, onSele
         ) : null}
         {summaries.length > 0 ? (
           <div className="model-table-wrapper">
-            <table className="model-table">
+            <table className="model-table recipe-list-table">
               <thead>
                 <tr>
                   <th>이름</th>

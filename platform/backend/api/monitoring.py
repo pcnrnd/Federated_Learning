@@ -70,6 +70,7 @@ def query_metrics(
     end_time: str | None = Query(default=None, description="ISO-8601 상한"),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=10000),
+    recent: bool = Query(default=False, description="최신 표본부터 페이지를 선택하고 시간 오름차순으로 반환"),
 ) -> PaginatedResponse[MetricSample]:
     """필터·시간 범위·페이지네이션으로 메트릭 샘플을 조회한다."""
     items, total = metric_store.query(
@@ -81,6 +82,7 @@ def query_metrics(
         end_time=end_time,
         offset=offset,
         limit=limit,
+        recent=recent,
     )
     return PaginatedResponse(items=items, total=total, offset=offset, limit=limit)
 

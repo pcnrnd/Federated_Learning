@@ -2872,7 +2872,7 @@ span.dep-state-failed.dep-state-badge {
 .job-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -3810,4 +3810,40 @@ span.dep-state-failed.dep-state-badge {
   stroke: var(--surface-2);
   stroke-width: 4px;
   stroke-linejoin: round;
+}
+
+.recipe-list-table {
+  table-layout: fixed;
+}
+
+.recipe-list-table thead th,
+.recipe-list-table tbody td {
+  padding-inline: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.recipe-list-table th:first-child {
+  width: 41%;
+}
+
+.recipe-list-table th:last-child {
+  width: 29%;
+}
+
+.recipe-list-table .model-action {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.input-with-unit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.input-with-unit > input {
+  flex: 1;
+  min-width: 0;
 }

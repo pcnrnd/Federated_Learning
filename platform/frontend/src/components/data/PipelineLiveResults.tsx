@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { Children, type ReactNode } from 'react'
 import { Pager, usePaged } from '@/components/common/Pager'
+import { useCleaningJobResults } from '@/hooks/useCleaningJobResults'
 import { formatNumber } from '@/lib/format'
 import { useDataStore } from '@/store/useDataStore'
 import { useLiveTrainingStore } from '@/store/useLiveTrainingStore'
@@ -9,6 +10,11 @@ import { LiveRoundResult } from './LiveTrainingScheduler'
 
 /** 접힌 결과 블록 — 드리프트 설정 패널과 같은 제목·셰브런 톤 */
 function ResultBlock({ title, children }: { title: string; children: ReactNode }) {
+  if (!Children.toArray(children).length) {
+    return <div className="glass-panel deploy-card pipeline-result">
+      <div className="deploy-card-head"><h4>{title}</h4></div>
+    </div>
+  }
   return (
     <details className="drift-settings-panel parity-advanced-section pipeline-result">
       <summary className="drift-settings-header">
@@ -22,7 +28,7 @@ function ResultBlock({ title, children }: { title: string; children: ReactNode }
 
 /** JobScheduler 하단 — 실서버 정제·학습 결과/계보 표시. 블록은 10개씩 페이지로 나눈다. */
 export function PipelineLiveResults() {
-  const cleaningJobs = useDataStore((s) => s.liveCleaningJobs)
+  const cleaningJobs = useCleaningJobResults()
   const liveDraft = useDataStore((s) => s.liveDraft)
   const patchLiveDraft = useDataStore((s) => s.patchLiveDraft)
   const livePending = useDataStore((s) => s.livePending)
@@ -36,9 +42,12 @@ export function PipelineLiveResults() {
   const blocks: ReactNode[] = [
     ...cleaningJobs.map((job) => (
       <ResultBlock key={`c:${job.jobId}`} title={`정제 ${job.jobId} · ${CLEANING_STATUS_LABEL[job.status]} · ${job.progress ?? 0}%`}>
-        <p className="desc">
-          {job.recipe} · {job.datasetLabel} · 입력 {formatNumber(job.totalRowsIn)} → 출력 {formatNumber(job.totalRowsOut)}
-        </p>
+        <dl className="deploy-meta">
+          <div><dt>정제 규칙</dt><dd>{job.recipe}</dd></div>
+          <div><dt>데이터셋</dt><dd>{job.datasetLabel}</dd></div>
+          <div><dt>입력 행 수</dt><dd>{formatNumber(job.totalRowsIn)}</dd></div>
+          <div><dt>출력 행 수</dt><dd>{formatNumber(job.totalRowsOut)}</dd></div>
+        </dl>
         <CounterList counters={job.counters} />
         {job.errors?.map((error) => (
           <p className="text-red" key={error}>
@@ -76,7 +85,7 @@ export function PipelineLiveResults() {
     ...trainingJobs.map((job) => (
       <ResultBlock key={`t:${job.job_id}`} title={`학습 ${job.job_id} · ${TRAINING_JOB_STATUS_LABEL[job.status]} · ${job.rounds_completed}/${job.max_rounds}`}>
         {job.error && <p className="text-red">{job.error}</p>}
-        {job.status === 'active' || job.status === 'paused' ? (
+        {(job.status === 'active' || job.status === 'paused') && (
           <div className="silo-group-actions">
             <button
               type="button"
@@ -99,8 +108,6 @@ export function PipelineLiveResults() {
               작업 취소
             </button>
           </div>
-        ) : (
-          <p className="desc">종료된 작업입니다.</p>
         )}
       </ResultBlock>
     )),

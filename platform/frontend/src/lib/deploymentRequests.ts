@@ -11,7 +11,7 @@ export function parseDeploymentEnv(text: string): Record<string, string> {
     const split = line.indexOf('=')
     const key = line.slice(0, split).trim()
     if (split < 1 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || RESERVED.has(key) || Object.hasOwn(result, key)) {
-      throw new Error('환경변수는 중복·예약 이름 없이 KEY=value 형식으로 입력하세요')
+      throw new Error('환경변수는 중복·예약 이름 없이 이름=값 형식으로 입력하세요')
     }
     const value = line.slice(split + 1)
     if (value.includes('\0')) throw new Error('환경변수에는 NUL을 사용할 수 없습니다')

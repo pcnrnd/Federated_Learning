@@ -36,6 +36,7 @@ export interface SimulationStore {
   packetDirection: PacketDirection
 
   // Chart history
+  trainingAccuracy: number | null
   chartPoints: ChartPoint[]
   // 모델 모니터링 지표 시계열 (처리량/처리시간/드리프트)
   monitorPoints: MonitorPoint[]
@@ -78,7 +79,7 @@ export interface SimulationStore {
   /** 라이브 모드 — 서버 폴링 결과를 반영한다 (부분 갱신) */
   applyLiveSnapshot: (
     partial: Partial<
-      Pick<SimulationStore, 'chartPoints' | 'monitorPoints' | 'currentRound' | 'global'>
+      Pick<SimulationStore, 'trainingAccuracy' | 'chartPoints' | 'monitorPoints' | 'currentRound' | 'global'>
     >,
   ) => void
 
@@ -178,6 +179,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
 
   packetDirection: 'idle',
 
+  trainingAccuracy: null,
   chartPoints: initialDemo ? [initialChartPoint()] : [],
   monitorPoints: [],
 
@@ -203,13 +205,14 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       isRunning: false, isPaused: false, currentRound: 0, packetDirection: 'idle',
       nodes: enabled ? createInitialNodes() : [],
       global: enabled ? { ...INITIAL_GLOBAL } : { accuracy: 0, loss: 0, accumulatedTraffic: 0 },
+      trainingAccuracy: null,
       chartPoints: enabled ? [initialChartPoint()] : [], monitorPoints: [], logs: [], logFilter: 'all',
       liveStatus: 'loading', liveError: null }))
     get().log(
       'system',
       enabled
-        ? '예시 데이터 시뮬레이션을 시작합니다.'
-        : '실서버 데이터 조회를 시작합니다.',
+        ? '서버 데이터 사용을 껐습니다.'
+        : '서버 데이터 사용을 켰습니다.',
     )
   },
 
@@ -221,6 +224,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       nodes: [],
       global: { accuracy: 0, loss: 0, accumulatedTraffic: 0 },
       packetDirection: 'idle',
+      trainingAccuracy: null,
       chartPoints: [],
       monitorPoints: [],
       // 하트비트·라운드 로그도 목 산출물이므로 함께 비운다

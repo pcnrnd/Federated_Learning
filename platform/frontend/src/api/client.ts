@@ -24,7 +24,7 @@ function buildHeaders(hasBody: boolean): Record<string, string> {
 }
 
 /** 화면에 쓰는 상태별 안내. HTTP 코드·경로·응답 원문은 화면에 올리지 않는다. */
-function statusMessage(status: number): string {
+export function statusMessage(status: number): string {
   if (status === 400 || status === 422) return '입력값을 확인한 뒤 다시 시도하세요'
   if (status === 401 || status === 403) return '권한이 없어 요청을 처리할 수 없습니다'
   if (status === 404) return '요청한 대상을 찾을 수 없습니다'
@@ -135,7 +135,7 @@ async function request(method: string, path: string, init: RequestInit): Promise
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  if (!API_BASE) throw new Error('VITE_API_BASE가 설정되지 않았습니다')
+  if (!API_BASE) throw new Error('서버 연결 설정이 필요합니다.')
 
   const res = await request('GET', path, { headers: buildHeaders(false) })
   if (!res.ok) throw await failedResponse('GET', path, res)
@@ -162,8 +162,8 @@ export function predictRegisteredRidge(name: string, version: string, inputs: un
 
 export async function apiMutation<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   // 숨겨진 폼/오래된 이벤트도 데모 모드에서는 실서버에 쓸 수 없다.
-  if (useSimulationStore.getState().mockEnabled) throw new Error('예시 데이터 표시 중에는 서버를 변경하지 않습니다')
-  if (!API_BASE) throw new Error('VITE_API_BASE가 설정되지 않았습니다')
+  if (useSimulationStore.getState().mockEnabled) throw new Error('서버 데이터 사용을 켠 뒤 다시 시도하세요.')
+  if (!API_BASE) throw new Error('서버 연결 설정이 필요합니다.')
 
   const res = await request(method, path, {
     headers: buildHeaders(body !== undefined),
@@ -265,6 +265,7 @@ export interface TrainingRoundSummary {
 }
 
 export interface RidgeResultApi {
+  training_data_accuracy?: number | null
   result_id: string
   checksum: string
   parameters: number[]
@@ -278,6 +279,8 @@ export interface RidgeResultApi {
 }
 
 export interface TrainingJobApi {
+  last_round_completed_at?: string | null
+  updated_at?: string
   job_id: string
   model_name: string
   version: string

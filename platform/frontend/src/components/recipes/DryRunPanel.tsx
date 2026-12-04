@@ -1,7 +1,9 @@
+import { useSiloName } from '@/hooks/useSiloName'
 import { useEffect, useState } from 'react'
 import { getCleaningDryRun, startCleaningDryRun, type DryRunApi } from '@/api/client'
 import {
   counterLabel,
+  counterSourceNumbers,
   dryRunCount,
   dryRunErrorMessage,
   dryRunStatusLabel,
@@ -22,6 +24,7 @@ interface DryRunPanelProps {
 
 /** 저장된 규칙을 그룹 사일로에서 저장 없이 돌려 단계별 건수만 본다. */
 export function DryRunPanel({ name, version, catalog, initial = null }: DryRunPanelProps) {
+  const siloName = useSiloName()
   const [groupId, setGroupId] = useState('')
   const [dataset, setDataset] = useState('')
   const [result, setResult] = useState<DryRunApi | null>(initial)
@@ -54,7 +57,6 @@ export function DryRunPanel({ name, version, catalog, initial = null }: DryRunPa
   return (
     <section className="control-group" aria-label="시험 실행">
       <p className="data-subhead">시험 실행</p>
-      <p className="desc">사일로에서 결과를 저장하지 않고 단계별 건수만 셉니다. 10건 미만은 숫자를 보이지 않습니다.</p>
       <div className="action-btn-row">
         <label className="control-group" htmlFor="dry-run-group">
           사일로 그룹
@@ -70,27 +72,30 @@ export function DryRunPanel({ name, version, catalog, initial = null }: DryRunPa
       </div>
       {error ? <p className="text-red" role="alert">{error}</p> : null}
       {result ? <p className="desc">상태: {dryRunStatusLabel(result.status)}</p> : null}
-      {result?.silos.map((silo) => (
-        <div key={silo.silo_id} className="model-table-wrapper">
-          <table className="model-table" aria-label={`${silo.silo_id} 건수`}>
-            <caption>{silo.silo_id} · {dryRunStatusLabel(silo.status)}</caption>
-            <tbody>
-              {silo.status === 'failed' ? (
-                <tr><td colSpan={2}>{dryRunErrorMessage(silo.error)}</td></tr>
-              ) : null}
-              {silo.status === 'completed' ? (
-                <>
-                  <tr><th scope="row">들어온 행</th><td>{dryRunCount(silo.rows_in)}</td></tr>
-                  <tr><th scope="row">남은 행</th><td>{dryRunCount(silo.rows_out)}</td></tr>
-                  {Object.entries(silo.step_counters).map(([key, value]) => (
-                    <tr key={key}><th scope="row">{counterLabel(catalog, key)}</th><td>{dryRunCount(value)}</td></tr>
-                  ))}
-                </>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      ))}
+      {result?.silos.map((silo) => {
+        const sources = counterSourceNumbers(catalog, Object.keys(silo.step_counters))
+        return (
+          <div key={silo.silo_id} className="model-table-wrapper">
+            <table className="model-table" aria-label={`${siloName(silo.silo_id)} 건수`}>
+              <caption>{siloName(silo.silo_id)} · {dryRunStatusLabel(silo.status)}</caption>
+              <tbody>
+                {silo.status === 'failed' ? (
+                  <tr><td colSpan={2}>{dryRunErrorMessage(silo.error)}</td></tr>
+                ) : null}
+                {silo.status === 'completed' ? (
+                  <>
+                    <tr><th scope="row">들어온 행</th><td>{dryRunCount(silo.rows_in)}</td></tr>
+                    <tr><th scope="row">남은 행</th><td>{dryRunCount(silo.rows_out)}</td></tr>
+                    {Object.entries(silo.step_counters).map(([key, value]) => (
+                      <tr key={key}><th scope="row">{counterLabel(catalog, key, sources)}</th><td>{dryRunCount(value)}</td></tr>
+                    ))}
+                  </>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
     </section>
   )
 }

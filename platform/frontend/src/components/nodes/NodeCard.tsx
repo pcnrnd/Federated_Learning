@@ -1,6 +1,5 @@
 import { formatNumber, formatPercent } from '@/lib/format'
 import type { DisplayNode } from '@/lib/displayNodes'
-import { LIVE_NODE_RESTART_REASON, LIVE_NODE_TOGGLE_REASON } from '@/lib/uiMode'
 import { useSimulationStore } from '@/store/useSimulationStore'
 import type { NodeState } from '@/types/simulation'
 
@@ -13,11 +12,11 @@ const STATUS_CLASS: Record<NodeState['status'], string> = {
 }
 
 const STATUS_LABEL: Record<NodeState['status'], string> = {
-  idle: 'IDLE',
-  syncing: 'SYNCING',
-  training: 'TRAINING',
-  uploading: 'UPLOADING',
-  aggregating: 'AGGREGATING',
+  idle: '대기',
+  syncing: '동기화 중',
+  training: '학습 중',
+  uploading: '전송 중',
+  aggregating: '집계 중',
 }
 
 interface NodeCardProps {
@@ -40,11 +39,11 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
     ? `(${parent.name} 하위 노드)`
     : childCount > 0
       ? `(로컬 집계자 · 하위 ${childCount})`
-      : '(학습 사일로)'
+      : '학습 사일로'
 
   const isCutOff = parent !== undefined && !parent.enabled
   const badgeLabel = !node.enabled
-    ? 'DISABLED'
+    ? '비활성'
     : isCutOff
       ? '상위 비활성'
       : node.statusUnavailable
@@ -59,7 +58,7 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
 
   const sizeLabel = node.metricUnavailable?.size
     ? '—'
-    : `${formatNumber(node.size)} 건 (레코드)`
+    : `${formatNumber(node.size)}건`
   const delayLabel = node.metricUnavailable?.delay ? '—' : `${node.delay} ms`
   const accLabel = node.metricUnavailable?.acc ? '—' : formatPercent(node.acc)
   const lossLabel = node.metricUnavailable?.loss ? '—' : node.loss.toFixed(4)
@@ -114,15 +113,15 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
           <span className="val text-cyan">{accLabel}</span>
         </div>
         <div className="node-stat-row font-medium">
-          <span className="label">로컬 오차율 (Loss)</span>
+          <span className="label">로컬 오차율</span>
           <span className="val text-red">{lossLabel}</span>
         </div>
       </div>
       <div className="node-card-footer">
         <div className="class-distribution">
-          <span className="label">레이블 데이터 분포 비율 (정상 / 비정상):</span>
+          <span className="label">정상·비정상 비율:</span>
           {node.metricUnavailable?.distribution ? (
-            <p className="desc">— (미수집)</p>
+            <p className="desc">-</p>
           ) : (
             <div className="dist-bar">
               <div className="dist-segment seg-1" style={{ width: `${node.normalPct}%` }} />
@@ -135,7 +134,6 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
             type="button"
             className={`model-action${node.enabled ? '' : ' deploy'}`}
             disabled={!interactive}
-            title={interactive ? undefined : LIVE_NODE_TOGGLE_REASON}
             onClick={handleToggle}
           >
             <i className={`fa-solid ${node.enabled ? 'fa-power-off' : 'fa-play'}`} />{' '}
@@ -145,7 +143,6 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
             type="button"
             className="model-action"
             disabled={!interactive || !node.enabled}
-            title={interactive ? undefined : LIVE_NODE_RESTART_REASON}
             onClick={handleRestart}
           >
             <i className="fa-solid fa-rotate-right" /> 재시작

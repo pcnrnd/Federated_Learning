@@ -1,3 +1,4 @@
+import { useSiloName } from '@/hooks/useSiloName'
 import {
   CategoryScale,
   Chart as ChartJS,
@@ -24,6 +25,7 @@ interface SiloTrendChartProps {
 
 /** 사일로별 지표 추이 (선) — 사일로마다 고정색 */
 export function SiloTrendChart({ input, yTitle, connectGaps = true }: SiloTrendChartProps) {
+  const siloName = useSiloName()
   const theme = useSimulationStore((s) => s.theme)
 
   const options = useMemo<ChartOptions<'line'>>(() => {
@@ -52,7 +54,7 @@ export function SiloTrendChart({ input, yTitle, connectGaps = true }: SiloTrendC
       datasets: input.series.map((s, index) => {
         const color = siloColor(s.siloId)
         return {
-          label: s.siloId,
+          label: siloName(s.siloId),
           data: s.values,
           borderColor: color,
           backgroundColor: color,
@@ -66,7 +68,7 @@ export function SiloTrendChart({ input, yTitle, connectGaps = true }: SiloTrendC
       }),
     }),
     // theme: 사일로 색 토큰을 테마 전환 뒤 다시 읽는다
-    [input, theme],
+    [input, theme, siloName],
   )
 
   return (

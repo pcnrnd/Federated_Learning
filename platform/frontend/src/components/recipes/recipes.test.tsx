@@ -80,7 +80,7 @@ test('규칙 보기와 409 안내는 단계 코드를 화면에 올리지 않는
   expect(html).toContain('JSON 내보내기')
   expect(html).toContain('새 버전으로 저장')
   expect(html).toContain(`단계 ${allSteps.length}개`)
-  expect(html).toContain('매핑표를 함께 저장합니다.')
+  expect(html).toContain('매핑표 포함')
   const versionAt = html.indexOf('id="recipe-version-draft"')
   const messageAt = html.indexOf(DUPLICATE_VERSION_MESSAGE)
   expect(versionAt).toBeGreaterThan(-1)

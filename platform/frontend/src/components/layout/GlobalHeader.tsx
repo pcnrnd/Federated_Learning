@@ -9,15 +9,13 @@ export function GlobalHeader() {
   const accuracy = useSimulationStore((s) => s.global.accuracy)
   const traffic = useSimulationStore((s) => s.global.accumulatedTraffic)
   const mockEnabled = useSimulationStore((s) => s.mockEnabled)
-  const points = useSimulationStore((s) => s.chartPoints)
-  const actualAccuracy = points[points.length - 1]?.accuracy
+  const actualAccuracy = useSimulationStore((s) => s.trainingAccuracy)
   const meta = TAB_META[activeTab]
 
   return (
     <header className="global-header glass-panel">
       <div className="page-title-area">
         <h1>{meta.title}</h1>
-        <p>{!mockEnabled && meta.liveDesc ? meta.liveDesc : meta.desc}</p>
       </div>
       <div className="header-right">
         <div className="header-metrics">
@@ -28,12 +26,12 @@ export function GlobalHeader() {
             </span>
           </div>
           <div className="header-metric-card">
-            <span className="lbl">글로벌 정확도</span>
-            <span className="val text-cyan">{mockEnabled ? formatPercent(accuracy) : actualAccuracy === undefined ? '미수집' : formatPercent(actualAccuracy)}</span>
+            <span className="lbl">{mockEnabled ? '정확도' : '최근 학습 데이터 정확도'}</span>
+            <span className="val text-cyan">{mockEnabled ? formatPercent(accuracy) : actualAccuracy === null ? '-' : formatPercent(actualAccuracy)}</span>
           </div>
           <div className="header-metric-card">
             <span className="lbl">누적 전송 트래픽</span>
-            <span className="val text-purple">{mockEnabled ? formatMB(traffic) : '미수집'}</span>
+            <span className="val text-purple">{mockEnabled ? formatMB(traffic) : '-'}</span>
           </div>
         </div>
       </div>

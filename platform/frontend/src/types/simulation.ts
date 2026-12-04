@@ -241,6 +241,7 @@ export interface Deployment {
   /** 일괄 배포 주기(초). batch 전략에서만 사용 */
   intervalSec?: number
   state: DeployState
+  createdAt?: string
   ts: string
   targetNodeIds?: string[]
   env?: Record<string, string>
@@ -333,8 +334,7 @@ export interface CleaningJobSummary {
   occurrence?: number
   generation?: number
   progress?: number
-  attempts?: string
-  errors?: string[]
+  shards?: Array<{ siloId: string; attempt: number; statusLabel: string; error?: string | null }>
   events?: Array<{ event_id: string; message: string; at: string; kind: string }>
 }
 

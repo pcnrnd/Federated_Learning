@@ -139,15 +139,15 @@ export const CHART_PREVIEW_POINTS = [
 ] as const
 
 export const ALGORITHM_LABEL: Record<Algorithm, string> = {
-  fedavg: 'FedAvg (연합 가중 평균)',
-  fedmedian: 'Federated Median (이상치 견고)',
-  secagg: 'Secure Aggregation (암호 보안 합산)',
+  fedavg: 'FedAvg',
+  fedmedian: 'Federated Median',
+  secagg: 'Secure Aggregation',
 }
 
 export const ALGORITHM_OPTIONS: Array<{ value: Algorithm; label: string }> = [
-  { value: 'fedavg', label: 'FedAvg (연합 가중 평균)' },
-  { value: 'fedmedian', label: 'Federated Median (이상치 내성)' },
-  { value: 'secagg', label: 'Secure Aggregation (보안 합산)' },
+  { value: 'fedavg', label: 'FedAvg' },
+  { value: 'fedmedian', label: 'Federated Median' },
+  { value: 'secagg', label: 'Secure Aggregation' },
 ]
 
 /** 모델 패키징/배포 목 진행 타이밍 */
@@ -176,7 +176,7 @@ export const DEPLOY_STRATEGY_META: Record<
   },
   realtime: {
     label: '실시간 배포',
-    desc: '즉시 전체 사일로에 모델을 배포합니다.',
+    desc: '선택한 사일로에 즉시 배포합니다.',
     icon: 'fa-bolt',
   },
   edge: {
@@ -202,51 +202,41 @@ export const MONITOR_PREVIEW_POINTS = [
   { round: 12, throughput: 268, latency: 51, drift: 0.34 },
 ] as const
 
-export const TAB_META: Record<TabId, { title: string; desc: string; liveDesc?: string; icon: string }> = {
+export const TAB_META: Record<TabId, { title: string; icon: string }> = {
   dashboard: {
     title: '메인 대시보드',
-    desc: '연합컴퓨팅 시스템의 토폴로지와 학습 사이클을 시뮬레이션하고 통제합니다.',
-    liveDesc: '연합컴퓨팅 시스템의 토폴로지와 학습 사이클을 살펴보고 통제합니다.',
     icon: 'fa-chart-pie',
   },
   nodes: {
     title: '사일로 학습 현황',
-    desc: '연합학습에 참여하는 각 사일로의 로컬 프라이버시 데이터셋 크기, 하드웨어 부하 지표 및 학습 성능을 감시하고 참여 여부를 제어합니다.',
     icon: 'fa-server',
   },
   silos: {
     title: '사일로 리소스',
-    desc: '각 사일로의 CPU·메모리·디스크 리소스를 취득·시각화하고 임계값을 사전 설정하며, 신규 사일로를 등록·연결합니다.',
     icon: 'fa-warehouse',
   },
   data: {
     title: '데이터 파이프라인',
-    desc: '사일로 데이터의 정제 진행과 샤딩 분산 현황을 시각화하고, 배치 스케줄러로 데이터 처리 작업을 자동화합니다.',
     icon: 'fa-database',
   },
   recipes: {
     title: '정제 규칙',
-    desc: '등록된 정제 규칙을 고르고, 버전을 복사하거나 JSON 파일로 가져오고 내보냅니다.',
     icon: 'fa-filter',
   },
   models: {
     title: '모델 버전관리',
-    desc: '프로젝트별 연합 학습 모델의 버전을 등록·추적하고, 배포·롤백·보관 등 모델 생애주기를 관리합니다.',
     icon: 'fa-cubes',
   },
   analytics: {
     title: '성능 분석 차트',
-    desc: '다수의 학습 연합 라운드에 따른 손실값 감소 수렴 추이 및 글로벌 모델 정확도의 진화를 심도 있게 추적합니다.',
     icon: 'fa-chart-line',
   },
   visualization: {
     title: '연합 학습 분석',
-    desc: '사일로별 성능 추이, 라운드 참여, 사일로 비교, 연합 토폴로지, 기준 분포 — 시각화 5종을 서버 실측 데이터로 한 화면에서 확인합니다.',
     icon: 'fa-chart-column',
   },
   logs: {
     title: '실시간 시스템 로그',
-    desc: '중앙 오케스트레이터의 동적 지휘 및 전송 채널 패킷 통신 내역을 전수 모니터링합니다.',
     icon: 'fa-terminal',
   },
 }

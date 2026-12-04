@@ -135,7 +135,7 @@ export const useMonitoringStore = create<MonitoringStore>((set, get) => ({
         ...(!get().draftDirty || selectionChanged ? { policyDraft: draftForPolicy(selected?.policy ?? null), draftDirty: false } : {}) })
       return true
     } catch (reason) {
-      if (current(epoch)) set({ liveError: reason instanceof Error ? reason.message : '실제 분포 조회 실패' })
+      if (current(epoch)) set({ liveError: reason instanceof Error ? reason.message : '분포 조회 실패' })
       return false
     } finally {
       if (current(epoch)) set({ pollPending: false })

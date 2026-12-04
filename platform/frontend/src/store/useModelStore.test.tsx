@@ -120,7 +120,7 @@ test('live form과 package 실패 화면은 실제 원본/서버 오류를 표�
   const { LiveModelForm } = await import('@/components/models/LiveModelForm')
   const { PackagingCard } = await import('@/components/models/PackagingCard')
   const form = renderToStaticMarkup(<LiveModelForm onClose={() => undefined} />)
-  expect(form).toContain('완료된 실제 학습 결과')
+  expect(form).toContain('완료된 학습 결과')
   expect(form).toContain('서버 가중치 무결성 실패')
   const card = renderToStaticMarkup(<PackagingCard model={model} pkg={{ modelId: model.id, state: 'failed',
     runtime: '', imageTag: '', error: '실제 빌드 실패' }} />)

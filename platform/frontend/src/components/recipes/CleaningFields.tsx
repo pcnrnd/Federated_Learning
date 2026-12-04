@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CLEANING_FORM_FIELDS } from '@/lib/pipelineFields'
+import { CLEANING_FORM_FIELDS, CLEANING_FIELD_HINTS } from '@/lib/pipelineFields'
 import { loadRecipeCatalog, recipeNames, recipeVersions, type RecipeRecord } from '@/lib/recipes'
 
 interface CleaningFieldsProps {
@@ -75,14 +75,19 @@ export function CleaningFields({ idPrefix, values, disabled, onPatch, catalog }:
         return (
           <label key={key} className="control-group" htmlFor={id}>
             {label}
-            <input
-              id={id}
-              className="model-input"
-              type={kind}
-              value={values[key] ?? ''}
-              disabled={disabled}
-              onChange={(event) => onPatch({ [key]: event.target.value })}
-            />
+            <span className="input-with-unit">
+              <input
+                aria-describedby={CLEANING_FIELD_HINTS[key] ? `${id}-hint` : undefined}
+                id={id}
+                className="model-input"
+                type={kind}
+                value={values[key] ?? ''}
+                disabled={disabled}
+                onChange={(event) => onPatch({ [key]: event.target.value })}
+              />
+              {key.endsWith('_seconds') && <span>초</span>}
+            </span>
+            {CLEANING_FIELD_HINTS[key] && <small id={`${id}-hint`}>{CLEANING_FIELD_HINTS[key]}</small>}
           </label>
         )
       })}

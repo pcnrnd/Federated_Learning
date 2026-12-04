@@ -54,8 +54,8 @@ export function DriftCard() {
           </div>
           <p className="drift-desc">
             {display.description}
-            {mode === 'demo' && ` (라운드 ${display.roundLabel})`}
-            {mode === 'live' && display.roundLabel !== '—' && ` · ${display.roundLabel}`}
+            {mode === 'demo' && ` · 라운드 ${display.roundLabel}`}
+            {mode === 'live' && display.roundLabel !== '—' && <>{display.description && ' · '}{display.roundLabel}</>}
           </p>
         </div>
         <div className="drift-actions">

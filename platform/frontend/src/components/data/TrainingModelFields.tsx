@@ -1,5 +1,5 @@
 import { RIDGE_ONLY_FIELDS, SOLVER_OPTIONS, XGB_DEFAULTS, XGB_FORM_FIELDS } from '@/lib/liveTraining'
-import { TRAINING_FORM_FIELDS } from '@/lib/pipelineFields'
+import { TRAINING_FORM_FIELDS, trainingFieldHint } from '@/lib/pipelineFields'
 
 type Draft = Record<string, string>
 
@@ -25,12 +25,14 @@ export function TrainingModelFields({ draft, onChange, disabled }: {
       <label key={key} className="control-group">
         {label}
         <input
+          aria-describedby={trainingFieldHint(key) ? `pipe-hint-${key}` : undefined}
           id={`pipe-training-${key}`}
           className="model-input"
           value={draft[key] ?? XGB_DEFAULTS[key] ?? ''}
           disabled={disabled}
           onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
         />
+        {trainingFieldHint(key) && <small id={`pipe-hint-${key}`}>{trainingFieldHint(key)}</small>}
       </label>
     ))}
   </>

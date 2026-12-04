@@ -13,14 +13,14 @@ function shouldShow(entry: LogEntry, filter: LogFilter): boolean {
 }
 
 function tagFor(entry: LogEntry): string {
-  if (entry.kind === 'system') return '[SYSTEM]'
-  if (entry.kind === 'server') return '[SERVER]'
-  if (entry.kind === 'success') return '[SUCCESS]'
-  if (entry.kind === 'error') return '[ERROR]'
+  if (entry.kind === 'system') return '[시스템]'
+  if (entry.kind === 'server') return '[서버]'
+  if (entry.kind === 'success') return '[성공]'
+  if (entry.kind === 'error') return '[오류]'
   if (entry.kind === 'client' && entry.nodeId !== undefined) {
-    return `[SILO ${entry.nodeId}]`
+    return `[사일로${entry.nodeId}]`
   }
-  return '[LOG]'
+  return '[알림]'
 }
 
 function kindClass(kind: LogKind): string {

@@ -1,4 +1,7 @@
 import { vizLegendKinds, type VizEdgeKind, type VizPlacedNode, type VizTopologyLayout } from '@/lib/vizTopology'
+import { groupDisplayName, siloDisplayName } from '@/lib/siloResources'
+import { DEMO_SILO_GROUPS, useSiloStore } from '@/store/useSiloStore'
+import { useSimulationStore } from '@/store/useSimulationStore'
 import { siloColorVar } from '@/lib/chartTheme'
 
 const EDGE_LABEL: Record<VizEdgeKind, string> = {
@@ -18,9 +21,9 @@ const pillWidth = (text: string): number => Math.max(72, text.length * 7 + 20)
 const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text
 
-function nodeTitle(n: VizPlacedNode): string {
-  const lines = [n.role === 'group' || n.label === n.id ? n.label : `${n.label} (${n.id})`]
-  if (n.groups.length) lines.push(`그룹: ${n.groups.map((g) => g.replace(/^group::/, '')).join(', ')}`)
+function nodeTitle(n: VizPlacedNode, groupName: (id: string) => string): string {
+  const lines = [n.role === 'client' || n.role === 'aggregator' ? siloDisplayName(n.id, n.label) : n.label]
+  if (n.groups.length) lines.push(`그룹: ${n.groups.map(groupName).join(', ')}`)
   if (n.role === 'aggregator') lines.push(n.cluster ? `엣지 클러스터 ${n.cluster} 집계 담당` : '하위 사일로 집계 담당')
   if (n.overBudget) lines.push('자원 한도 초과')
   return lines.join('\n')
@@ -63,7 +66,7 @@ function NodeShape({ node }: NodeShapeProps) {
         style={isCentral ? undefined : { fill: siloColorVar(node.id) }}
       />
       <text className="viz-node-label" y={r + 16} textAnchor="middle">
-        {isCentral ? node.label : node.id}
+        {isCentral ? node.label : siloDisplayName(node.id, node.label)}
       </text>
       {isAggregator && (
         <text className="viz-node-sublabel" y={r + 29} textAnchor="middle">
@@ -80,6 +83,10 @@ interface LiveTopologyProps {
 
 /** 실서버 연합 구성: 중앙 서버 → 그룹 → 집계자 → 사일로, 실행 중 배포 */
 export function LiveTopology({ layout }: LiveTopologyProps) {
+  const groups = useSiloStore((s) => s.groups)
+  const mock = useSimulationStore((s) => s.mockEnabled)
+  const groupName = (key: string) => groupDisplayName((mock ? DEMO_SILO_GROUPS : groups)
+    .find((group) => group.group_id === key.replace(/^group::/, '')))
   const legendKinds = vizLegendKinds(layout.edges)
   return (
     <>
@@ -113,12 +120,19 @@ export function LiveTopology({ layout }: LiveTopologyProps) {
               y2={e.y2}
             />
           ))}
-          {layout.nodes.map((n) => (
-            <g key={n.id} className="viz-node" transform={`translate(${n.x} ${n.y})`}>
-              <title>{nodeTitle(n)}</title>
-              <NodeShape node={n} />
-            </g>
-          ))}
+          {layout.nodes.map((original) => {
+            const n = {
+              ...original,
+              label: original.role === 'group' ? groupName(original.id) : original.label,
+              cluster: original.cluster ? groupName(original.cluster) : null,
+            }
+            return (
+              <g key={n.id} className="viz-node" transform={`translate(${n.x} ${n.y})`}>
+                <title>{nodeTitle(n, groupName)}</title>
+                <NodeShape node={n} />
+              </g>
+            )
+          })}
         </svg>
       </div>
     </>

@@ -13,7 +13,6 @@ export function DashboardView() {
             <h3>
               <i className="fa-solid fa-circle-nodes" /> 실시간 연합 네트워크
             </h3>
-            <span className="desc">Encrypted Data Channels & Flow Visualizer</span>
           </div>
           <div className="card-body flex-center">
             <TopologySVG nodes={nodes} />

@@ -13,6 +13,7 @@ import type {
   SiloBarPayload,
   TimeSeriesPayload,
   TrainingRoundSummary,
+  TrainingJobApi,
 } from '@/api/client'
 import type { SiloDataFields } from '@/store/useDataStore'
 import { registeredSiloNumber } from '@/lib/siloResources'
@@ -136,7 +137,8 @@ export function mapApiDeployments(deployments: readonly DeploymentEntryApi[]): D
     strategy: d.strategy,
     targetSiloIds: d.target_node_ids.map((n) => siloIdToNumber(n, fallbackIndex++)),
     state: DEPLOY_STATE_MAP[d.status],
-    ts: d.created_at.slice(11, 19),
+    ts: shortLocalTime(d.created_at),
+    createdAt: d.created_at,
     targetNodeIds: d.target_node_ids,
     env: d.configuration?.env,
     inferencePort: d.configuration?.inference_port,
@@ -194,8 +196,11 @@ export function mapCleaningJobs(jobs: readonly CleaningJobApi[]): LiveCleaningMa
       dependsOn: j.depends_on ?? [], occurrence: j.occurrence ?? 1, generation: j.generation ?? 0,
       progress: Math.floor(j.shards.reduce((sum, shard) => sum + (shard.status === 'completed' ? 100
         : Math.min(99, 100 * (shard.processed_units ?? 0) / Math.max(1, shard.total_units ?? 0))), 0) / Math.max(1, j.shards.length)),
-      attempts: j.shards.map((s) => `${s.silo_id}: ${s.attempt ?? 0}회 (${SHARD_STATUS_LABEL[s.status] ?? '진행 확인 중'})`).join(' · '),
-      errors: j.shards.filter((s) => s.error).map((s) => `${s.silo_id}: ${s.error}`), events: j.events ?? [],
+      shards: j.shards.map((shard) => ({
+        siloId: shard.silo_id, attempt: shard.attempt ?? 0,
+        statusLabel: SHARD_STATUS_LABEL[shard.status] ?? '진행 확인 중', error: shard.error,
+      })),
+      events: j.events ?? [],
     })),
   }
 }
@@ -211,6 +216,25 @@ function averageByTimestamp(samples: readonly MetricSample[]): number[] {
   return [...byTs.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, values]) => values.reduce((sum, v) => sum + v, 0) / values.length)
+}
+
+/** 완료 작업, 마지막 라운드, 측정 결과가 연결된 경우만 표시한다. */
+export function recentTrainingAccuracy(
+  jobs: readonly TrainingJobApi[], rounds: readonly TrainingRoundSummary[], models: readonly ModelEntryApi[],
+): number | null {
+  const completed = jobs.filter((job) => job.status === 'completed')
+  const finishedAt = (job: TrainingJobApi) => Date.parse(job.last_round_completed_at || job.updated_at || '')
+  if (completed.some((job) => !Number.isFinite(finishedAt(job)))) return null
+  const latest = completed.sort((a, b) => finishedAt(b) - finishedAt(a))[0]
+  if (!latest?.last_completed_round_id) return null
+  const result = rounds.find((round) => round.round_id === latest.last_completed_round_id && round.status === 'completed')?.result
+  if (!result) return null
+  const metadata = result.result_id
+    ? models.find((model) => model.metadata?.result_id === result.result_id)?.metadata
+    : undefined
+  const value = result.training_data_accuracy ?? metadata?.training_data_accuracy
+    ?? (metadata?.evaluation_dataset === 'training' ? metadata.accuracy : null)
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value * 100 : null
 }
 
 export function mapMetricsToChartPoints(accuracy: readonly MetricSample[]): ChartPoint[] {
