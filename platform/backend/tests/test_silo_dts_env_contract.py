@@ -2,8 +2,8 @@
 
 D1: FED_HDFS_AUTOSTART(기본 0)·FED_HDFS_URL(기본 빈 값)이 사일로 6곳에 넘어가고, 기본값이면 지금처럼
     HDFS를 띄우지도 쓰지도 않는다.
-D2: FED_CLEANING_TRANSPORT(기본 flower)가 사일로 6곳에 넘어가고, entrypoint는 rest면 clean-loop만,
-    flower면 clean-flower만 띄운다(같은 몫을 두 경로가 점유하지 않게, Q51).
+D2: 3단계에서 REST 정제를 지워 전달 방식 선택(FED_CLEANING_TRANSPORT)이 없다. entrypoint는 clean-flower만 띄우고
+    FED_CENTRAL이 있으면 같은 처리기에 넘겨 분포 수집기도 켠다.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from silo_sdk import hdfs
 PLATFORM = Path(__file__).resolve().parents[2]
 SILOS = [f"silo-{i}" for i in range(1, 7)]
 WORKER = "/opt/silo_scripts/silo_worker.py"
-START = "# 정제 전달은 하나만 띄운다"
+START = "# Flower 정제(query.clean)"
 END = "# live 학습"
 
 
@@ -55,27 +55,25 @@ def test_hdfs_defaults_keep_current_behaviour(tmp_path, monkeypatch):
         assert '[ "${FED_HDFS_AUTOSTART:-0}" = "1" ]' in _entrypoint(n)  # 0이면 HDFS를 띄우지 않는다
 
 
-# ---------- D2 ----------
+# ---------- D2 (3단계: 전달 방식 선택을 지우고 Flower만) ----------
 
 
 @pytest.mark.unit
-def test_cleaning_transport_reaches_all_six_silos_with_the_central_default(services):
-    central = services["backend"]["environment"]["FED_CLEANING_TRANSPORT"]
+def test_cleaning_transport_switch_is_gone(services):
+    assert "FED_CLEANING_TRANSPORT" not in services["backend"]["environment"]
     for silo in SILOS:
-        assert services[silo]["environment"]["FED_CLEANING_TRANSPORT"] == central == (
-            "${FED_CLEANING_TRANSPORT:-flower}"), silo
+        assert "FED_CLEANING_TRANSPORT" not in services[silo]["environment"], silo
+    for n in range(1, 7):
+        assert "FED_CLEANING_TRANSPORT" not in _entrypoint(n) and "clean-loop" not in _entrypoint(n)
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("n", range(1, 7))
-def test_entrypoint_starts_rest_loop_only_for_rest_and_flower_only_for_flower(n):
+def test_entrypoint_starts_only_the_flower_cleaning_worker(n):
     block = _entrypoint(n)[_entrypoint(n).index(START):_entrypoint(n).index(END)]
-    rest = block[:block.index(f"{WORKER} clean-loop")]
-    flower = block[block.index(f"{WORKER} clean-loop"):block.index(f"{WORKER} clean-flower")]
-    assert 'FED_CLEANING_TRANSPORT="${FED_CLEANING_TRANSPORT:-flower}"' in block
-    assert rest.count('[ "$FED_CLEANING_TRANSPORT" = "rest" ]') == 1
-    assert flower.count('[ "$FED_CLEANING_TRANSPORT" = "flower" ]') == 1
-    assert block.count("CLEANING_PID=$!") == 2  # 어느 쪽이 떠도 종료 처리에 걸린다
+    assert block.count(f"{WORKER} clean-flower") == 1
+    assert '${FED_CENTRAL:+--central "$FED_CENTRAL"}' in block  # 중앙 주소가 있으면 분포 수집기도
+    assert block.count("CLEANING_PID=$!") == 1  # 종료 처리에 걸린다
 
 
 def _bash() -> str | None:
@@ -91,10 +89,11 @@ def _bash() -> str | None:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("value, started", [
-    ("rest", ["clean-loop"]), ("flower", ["clean-flower"]), (None, ["clean-flower"]), ("both", []),
+@pytest.mark.parametrize("central, started", [
+    ("http://fed-backend:8000", "clean-flower --silo-id silo-1 --central http://fed-backend:8000"),
+    (None, "clean-flower --silo-id silo-1"),
 ])
-def test_entrypoint_cleaning_branch_runs_one_worker(tmp_path, value, started):
+def test_entrypoint_cleaning_block_runs_flower_worker(tmp_path, central, started):
     """실제 bash로 entrypoint의 정제 구간만 돌린다. python3·sleep은 가짜, 반복은 한 번."""
     bash = _bash()
     if bash is None:
@@ -109,16 +108,14 @@ def test_entrypoint_cleaning_branch_runs_one_worker(tmp_path, value, started):
     script = tmp_path / "cleaning.sh"
     script.write_bytes(("true() { n=$((${n:-0}+1)); [ \"$n\" -le 1 ]; }\n"  # while true를 한 번만
                         "sleep() { :; }\n"
-                        f"python3() {{ echo \"$2\" >> '{log.as_posix()}'; }}\n"
+                        f"python3() {{ shift; echo \"$*\" >> '{log.as_posix()}'; }}\n"
                         + block + "wait\n").encode("utf-8"))
-    env = {**os.environ, "FED_CLEANING_AUTOSTART": "1", "FED_CENTRAL": "http://fed-backend:8000",
-           "FED_SILO_ID": "silo-1"}
-    env.pop("FED_CLEANING_TRANSPORT", None)
-    if value is not None:
-        env["FED_CLEANING_TRANSPORT"] = value
+    env = {**os.environ, "FED_CLEANING_AUTOSTART": "1", "FED_SILO_ID": "silo-1"}
+    env.pop("FED_CENTRAL", None)
+    if central is not None:
+        env["FED_CENTRAL"] = central
 
     result = subprocess.run([bash, script.as_posix()], env=env, capture_output=True, timeout=60)
 
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
-    assert (log.read_text(encoding="utf-8").split() if log.exists() else []) == started
-    assert (b"not rest|flower" in result.stderr) is (value == "both")
+    assert log.read_text(encoding="utf-8").splitlines() == [started]

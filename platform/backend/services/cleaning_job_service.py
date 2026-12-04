@@ -2,8 +2,8 @@
 
 분산 처리 흐름:
   1. create_job — 그룹 멤버 N개 → 샤드 N개 자동 생성 (1:1 매핑)
-  2. start_shard — 사일로가 작업 시작을 알림 (status pending→running)
-  3. report_shard — 사일로가 통계 결과를 push (status running→completed/failed)
+  2. cleaning_execution.start — Flower 제출 전에 몫을 시작 (status pending→running)
+  3. cleaning_execution.report — Flower 회신의 통계를 몫에 반영 (status running→completed/failed)
   4. _maybe_finalize — 모든 샤드가 완료되면 잡 상태 갱신 + 카운터 합산
 """
 from __future__ import annotations
@@ -18,13 +18,11 @@ from fastapi import HTTPException
 from config import cleaning_manager
 from config.cleaning_manager import load_jobs, save_jobs
 from models.cleaning_schemas import (
-    AssignedShard,
     CleaningJob,
     CleaningJobCreate,
     CleaningExecutionOptions,
     SchemaConsistency,
     ShardAssignment,
-    ShardReport,
 )
 from services import cleaning_recipe_service, silo_group_service
 
@@ -148,16 +146,6 @@ def _create_job(request: CleaningJobCreate) -> CleaningJob:
     return job
 
 
-def start_shard(job_id: str, shard_index: int, silo_id: str,
-                claim_id: str | None = None) -> CleaningJob:
-    from services.cleaning_execution import start
-    return start(job_id, shard_index, silo_id, claim_id)
-
-
-def report_shard(report: ShardReport) -> CleaningJob:
-    from services.cleaning_execution import report as accept_report
-    return accept_report(report)
-
 def _finalized(job: CleaningJob) -> CleaningJob:
     """저장 부수효과 없이 terminal shard들에서 완전한 job을 도출한다."""
     if any(s.status in ("pending", "running", "retry_wait") for s in job.shards):
@@ -231,31 +219,3 @@ def schema_consistency(job_id: str) -> SchemaConsistency:
         groups=groups,
         missing=missing,
     )
-
-
-def list_assigned_shards(silo_id: str, status: str | None = None) -> list[AssignedShard]:
-    """사일로에 배정된 샤드 (오래된 잡 먼저). status로 샤드 상태를 거른다."""
-    out: list[AssignedShard] = []
-    for job in sorted(list_jobs(), key=lambda j: j.created_at):
-        from services.cleaning_execution import ready
-        if status == "pending" and not ready(job):
-            continue
-        for shard in job.shards:
-            if shard.silo_id != silo_id or (status and shard.status != status):
-                continue
-            out.append(
-                AssignedShard(
-                    job_id=job.job_id,
-                    shard_index=shard.shard_index,
-                    silo_id=silo_id,
-                    status=shard.status,
-                    recipe_name=job.recipe_name,
-                    recipe_version=job.recipe_version,
-                    dataset_label=job.dataset_label,
-                    job_status=job.status,
-                    created_at=job.created_at,
-                    generation=job.generation, partitions=job.partitions,
-                    parallelism=job.parallelism, timeout_seconds=job.timeout_seconds,
-                )
-            )
-    return out

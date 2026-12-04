@@ -334,14 +334,6 @@ class ShardReport(BaseModel):
     recipe_hash: Fingerprint | None = None
 
 
-class ShardProgress(BaseModel):
-    silo_id: str
-    attempt_id: str
-    processed_units: int = Field(..., ge=0)
-    total_units: int = Field(..., ge=1)
-    stage: str = Field(default="processing", max_length=64)
-
-
 class CleaningReschedule(CleaningExecutionOptions):
     scheduled_at: str
 
@@ -358,21 +350,3 @@ class SchemaConsistency(BaseModel):
     fingerprints: dict[str, str | None]
     groups: dict[str, list[str]]
     missing: list[str]
-
-
-class AssignedShard(BaseModel):
-    """사일로에 배정된 정제 샤드 — 사일로가 작업 번호 없이 자기 일을 찾는다"""
-
-    job_id: str
-    shard_index: int
-    silo_id: str
-    status: ShardStatus
-    recipe_name: str
-    recipe_version: str
-    dataset_label: str
-    job_status: JobStatus
-    created_at: str
-    generation: int = 0
-    partitions: int = 4
-    parallelism: int = 2
-    timeout_seconds: int = 300

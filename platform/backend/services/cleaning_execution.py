@@ -1,4 +1,7 @@
-"""영속 정제 occurrence/DAG/attempt 제어. 모든 변경은 동일 저장 잠금을 사용한다."""
+"""영속 정제 occurrence/DAG/attempt 제어. 모든 변경은 동일 저장 잠금을 사용한다.
+
+몫 시작(start)과 보고(report)는 Flower 전달(services.flower_cleaning)만 부른다. 사일로용 HTTP 경로는 없다.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -8,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
-from models.cleaning_schemas import CleaningJob, ShardAssignment, ShardProgress, ShardReport
+from models.cleaning_schemas import CleaningJob, ShardAssignment, ShardReport
 from services import cleaning_job_service as jobs
 
 
@@ -59,21 +62,16 @@ def save_shard(job: CleaningJob, index: int, shard: ShardAssignment) -> Cleaning
     return finalized
 
 
-def start(job_id: str, index: int, silo_id: str, claim_id: str | None) -> CleaningJob:
+def start(job_id: str, index: int, silo_id: str) -> CleaningJob:
     with jobs._lock:
         job = jobs.get_job(job_id)
         shard = owned(job, index, silo_id)
-        if claim_id and shard.status == "running" and shard.claim_id == claim_id:
-            if shard.deadline_at and due(shard.deadline_at):
-                save_shard(job, index, failed(job, shard, "정제 실행 시간초과", True))
-                raise HTTPException(status_code=409, detail="claim 실행권한 시간초과")
-            return job  # claim 응답 유실 재전송은 같은 실행권한을 돌려준다.
         if not ready(job) or shard.status not in ("pending", "retry_wait") or not due(shard.next_attempt_at):
             raise HTTPException(status_code=409, detail="정제 실행 시각·의존·샤드 상태가 준비되지 않았습니다")
         token = uuid.uuid4().hex
         stamp = now().isoformat()
         updated = shard.model_copy(update={"status": "running", "attempt": shard.attempt + 1,
-            "attempt_id": token, "claim_id": claim_id, "started_at": stamp,
+            "attempt_id": token, "started_at": stamp,
             "deadline_at": (now() + timedelta(seconds=job.timeout_seconds)).isoformat(),
             "completed_at": None, "next_attempt_at": None, "error": None,
             "processed_units": 0, "total_units": 0, "stage": "loading",
@@ -82,9 +80,8 @@ def start(job_id: str, index: int, silo_id: str, claim_id: str | None) -> Cleani
         return save_shard(job, index, updated)
 
 
-def check_token(job: CleaningJob, shard: ShardAssignment, token: str | None) -> None:
-    # 최초 구 SDK의 무토큰 제출 계약만 보존한다. retry/reschedule은 반드시 실행권한 필요.
-    if token != shard.attempt_id and (token is not None or shard.attempt > 1 or job.generation > 0):
+def check_token(shard: ShardAssignment, token: str | None) -> None:
+    if token is None or token != shard.attempt_id:
         raise HTTPException(status_code=409, detail="만료되거나 다른 정제 attempt 보고")
 
 
@@ -107,8 +104,8 @@ def report(payload: ShardReport) -> CleaningJob:
     with jobs._lock:
         job = jobs.get_job(payload.job_id)
         shard = owned(job, payload.shard_index, payload.silo_id)
-        check_token(job, shard, payload.attempt_id)
-        if payload.attempt_id and shard.report_digest == digest:
+        check_token(shard, payload.attempt_id)
+        if shard.report_digest == digest:
             return jobs._maybe_finalize(job)  # 이전 버전 중단 레코드도 같은 보고로 복구.
         if shard.status not in ("running", "pending") or not ready(job):
             raise HTTPException(status_code=409, detail="현재 샤드 실행권한으로 보고할 수 없습니다")
@@ -127,19 +124,6 @@ def report(payload: ShardReport) -> CleaningJob:
                 "processed_units": shard.total_units, "attempts": history})
         updated.report_digest = digest
         return save_shard(job, payload.shard_index, updated)
-
-
-def progress(job_id: str, index: int, payload: ShardProgress) -> CleaningJob:
-    with jobs._lock:
-        job = jobs.get_job(job_id)
-        shard = owned(job, index, payload.silo_id)
-        check_token(job, shard, payload.attempt_id)
-        if shard.status != "running" or due(shard.deadline_at):
-            raise HTTPException(status_code=409, detail="진행 보고 실행권한 만료")
-        if not shard.processed_units <= payload.processed_units <= payload.total_units:
-            raise HTTPException(status_code=422, detail="진행량은 단조 증가하며 전체량 이하여야 합니다")
-        return save_shard(job, index, shard.model_copy(update={
-            "processed_units": payload.processed_units, "total_units": payload.total_units, "stage": payload.stage}))
 
 
 def reschedule(job_id: str, scheduled_at: str) -> CleaningJob:

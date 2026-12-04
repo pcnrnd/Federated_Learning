@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 
 from cleaning_main import app
 from config.server_manager import save_servers
+from models.cleaning_schemas import ShardReport
+from services import cleaning_execution
 
 client = TestClient(app)
 
@@ -63,25 +65,14 @@ def test_standalone_job_lifecycle_end_to_end():
     assert r.status_code == 201
     assert [s["silo_id"] for s in r.json()["shards"]] == ["silo-1", "silo-2"]
 
+    # 사일로용 시작·보고 HTTP 경로는 없다. 몫 반영은 Flower 회신 경로의 내부 함수로 한다.
+    assert client.post("/api/cleaning-jobs/j1/shards/0/start", json={"silo_id": "silo-1"}).status_code == 404
     for idx, silo in enumerate(["silo-1", "silo-2"]):
-        start = client.post(
-            f"/api/cleaning-jobs/j1/shards/{idx}/start", json={"silo_id": silo}
-        )
-        assert start.status_code == 200
-        report = client.post(
-            f"/api/cleaning-jobs/j1/shards/{idx}/report",
-            json={
-                "job_id": "j1",
-                "shard_index": idx,
-                "silo_id": silo,
-                "rows_in": 100,
-                "rows_out": 90,
-                "step_counters": {"drop_nulls": 10},
-                "started_at": "2026-09-23T00:00:00Z",
-                "completed_at": "2026-09-23T00:01:00Z",
-            },
-        )
-        assert report.status_code == 200
+        token = cleaning_execution.start("j1", idx, silo).shards[idx].attempt_id
+        cleaning_execution.report(ShardReport(
+            job_id="j1", shard_index=idx, silo_id=silo, attempt_id=token,
+            rows_in=100, rows_out=90, step_counters={"drop_nulls": 10},
+            started_at="2026-09-23T00:00:00Z", completed_at="2026-09-23T00:01:00Z"))
 
     job = client.get("/api/cleaning-jobs/j1").json()
     assert job["status"] == "completed"

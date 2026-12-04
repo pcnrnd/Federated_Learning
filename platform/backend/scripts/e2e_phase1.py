@@ -151,12 +151,11 @@ def main():
     assign = {s["silo_id"]: s["shard_index"] for s in job["shards"]}
     log(f"  샤드 배정: {assign} status={job['status']}")
 
-    log(f"\n[4] 사일로 {len(SILOS)}곳 silo_sdk 로컬 정제 실행 (컨테이너 내부)")
-    for silo in SILOS:
-        silo_exec(silo, ["clean", "--central", "http://fed-backend:8000",
-                         "--silo-id", silo, "--job-id", job_id,
-                         "--shard-index", str(assign[silo]),
-                         "--recipe-name", "e2e-basic", "--recipe-version", "1.0.0"])
+    log(f"\n[4] 사일로 {len(SILOS)}곳 로컬 정제 대기 (스케줄러가 Flower query.clean으로 전달)")
+    deadline = time.time() + 600
+    while job["status"] in ("pending", "running") and time.time() < deadline:
+        time.sleep(5)
+        _, job = api("GET", f"/api/cleaning-jobs/{job_id}")
 
     log("\n[5] 잡 최종 상태 검증")
     _, job = api("GET", f"/api/cleaning-jobs/{job_id}")

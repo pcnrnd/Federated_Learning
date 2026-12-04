@@ -19,7 +19,7 @@ from config.server_manager import save_servers
 from models.cleaning_schemas import CleaningJobCreate, CleaningRecipeRequest, ShardReport
 from models.federated_schemas import LiveLearning, ParameterContribution, SiloGroupRequest, TrainingJobRequest, TrainingRoundCreate, TrainingExecutionFailure
 from models.packaging_schemas import ModelRegisterRequest
-from services import cleaning_job_service as cleaning_jobs, cleaning_recipe_service, model_registry, silo_group_service
+from services import cleaning_execution, cleaning_job_service as cleaning_jobs, cleaning_recipe_service, model_registry, silo_group_service
 from services import training_job_service as jobs, training_round_service as rounds
 from silo_sdk import cleaning_output, synthetic, training_protocol as wire
 from silo_sdk.client import SiloClient
@@ -90,10 +90,10 @@ def seed(tmp_path, count=6, hierarchy=True):
         index = next(shard.shard_index for shard in cleaning_jobs.get_job("cleaned").shards if shard.silo_id == node)
         directory = tmp_path / node
         synthetic.write_sources(node, directory)  # 명시적인 test fixture 생성뿐. live 경로에는 없다.
-        job = cleaning_jobs.start_shard("cleaned", index, node, f"claim-{node}")
+        job = cleaning_execution.start("cleaned", index, node)
         shard = job.shards[index]
         manifest = cleaning_output.execute(str(directory), node, job.model_dump(), shard.model_dump(), recipe)
-        cleaning_jobs.report_shard(ShardReport(job_id="cleaned", shard_index=index, silo_id=node,
+        cleaning_execution.report(ShardReport(job_id="cleaned", shard_index=index, silo_id=node,
             attempt_id=shard.attempt_id, started_at="t", completed_at="t", **{key: manifest[key] for key in
             ("rows_in", "rows_out", "step_counters", "output_id", "output_hash", "source_hash", "recipe_hash", "schema_fingerprint")}))
         data[node] = directory

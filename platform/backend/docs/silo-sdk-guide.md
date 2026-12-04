@@ -75,27 +75,19 @@ client.push_resource_sample(
 ```
 
 ### 데이터 정제
+
+정제 작업의 전달·보고는 Flower `query.clean`만 쓴다. 사일로의 `silo_worker.py clean-flower`가
+SuperNode 전달 폴더의 요청을 받아 로컬에서 실행하고, 건수·해시·지문만 회신한다(HTTP 보고 경로 없음).
+아래는 레시피를 로컬에서 직접 적용해 보는 예시다.
 ```python
 from silo_sdk import apply_recipe
 
 # 1. 중앙에서 레시피 조회
 recipe = client.fetch_cleaning_recipe("hospital", "1.0.0")
 
-# 2. 샤드 처리 시작 알림
-client.start_cleaning_shard(job_id="patients-2026q2", shard_index=0)
-
-# 3. 로컬 데이터에 레시피 적용 (cleaned_rows는 사일로에 유지)
+# 2. 로컬 데이터에 레시피 적용 (cleaned_rows는 사일로에 유지, 원시 데이터 ❌)
 local_rows = [...]   # list[dict]
 cleaned_rows, counters = apply_recipe(local_rows, recipe["steps"])
-
-# 4. 통계만 보고 (원시 데이터 ❌)
-client.report_cleaning_shard(
-    job_id="patients-2026q2",
-    shard_index=0,
-    rows_in=len(local_rows),
-    rows_out=len(cleaned_rows),
-    step_counters=counters,
-)
 ```
 
 ### 다원천 통합 정제 (수평·수직·교차)
@@ -214,7 +206,7 @@ asyncio.run(main())
 SDK 자체가 다음 필드를 노출하지 않는다:
 - 푸시 메서드는 `row`/`raw`/`sample` 등 데이터 페이로드 필드를 받지 않는다.
 - `apply_recipe`의 cleaned_rows는 **리턴값으로만** 노출되며 자동으로 push되지 않는다.
-- 호출자가 명시적으로 통계/카운터를 `report_cleaning_shard`에 전달할 때만 외부로 나간다.
+- 정제 통계/카운터는 `clean-flower`가 Flower 회신(건수·해시·지문)으로만 내보낸다.
 
 ## 풀 예시: FL 라운드 1주기
 ```python
