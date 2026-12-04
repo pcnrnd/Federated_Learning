@@ -34,31 +34,26 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
   const [project, setProject] = useState(defaultProject)
   const [version, setVersion] = useState('')
   const [algorithm, setAlgorithm] = useState<Algorithm>('fedavg')
-  const [accuracy, setAccuracy] = useState<number | ''>(90)
-  const [rounds, setRounds] = useState<number | ''>(20)
+  const [accuracy, setAccuracy] = useState<number | ''>('')
+  const [rounds, setRounds] = useState<number | ''>('')
   const [note, setNote] = useState('')
 
   const mainDisabled = mode !== 'demo'
   const liveDisabled = mode !== 'live' || pending
-  const demoCanSubmit = mode === 'demo' && version.trim().length > 0
+  const demoCanSubmit = mode === 'demo' && version.trim().length > 0 && accuracy !== '' && rounds !== ''
 
   useEffect(() => {
     if (mode === 'live') void refresh()
   }, [mode, refresh])
 
   useEffect(() => {
-    if (mode === 'live' || mode === 'unconfigured') {
-      setAccuracy('')
-      setRounds('')
-    } else {
-      setAccuracy(90)
-      setRounds(20)
-    }
+    setAccuracy('')
+    setRounds('')
   }, [mode])
 
   const submitDemo = (event: React.FormEvent) => {
     event.preventDefault()
-    if (!demoCanSubmit || accuracy === '' || rounds === '') return
+    if (!demoCanSubmit) return
     addModel({ project, version, algorithm, accuracy, rounds, note })
     onClose()
   }
@@ -107,13 +102,12 @@ export function NewModelForm({ defaultProject, onClose }: NewModelFormProps) {
         </div>
 
         <div className="control-group">
-          <label htmlFor="new-model-version">버전 (예: v2.4)</label>
+          <label htmlFor="new-model-version">버전</label>
           <input
             id="new-model-version"
             type="text"
             className="model-input"
             value={mode === 'live' ? liveDraft.version : version}
-            placeholder="v0.0"
             disabled={mode === 'live' ? liveDisabled : mainDisabled && mode === 'unconfigured'}
             onChange={(e) =>
               mode === 'live' ? patchLive({ version: e.target.value }) : setVersion(e.target.value)

@@ -40,9 +40,29 @@ export function refreshSiloObservation(silo: Silo, now = Date.now(), connectionF
  * 화면 표시명은 데모 시드와 같은 `사일로N` 규칙으로 통일한다.
  * 서버 label(예: 시드 스크립트의 "데모 사일로 N")은 `silo-N` 형식이 아닌 사일로에만 쓴다.
  */
-export function siloDisplayName(siloId: string, label: string): string {
+export function siloDisplayName(siloId: string, label: string = siloId): string {
   const n = /^silo-(\d+)$/.exec(siloId)?.[1]
   return n ? `사일로${Number(n)}` : label
+}
+
+const RESOURCE_DESCRIPTIONS: Record<string, string> = {
+  '사일로 전용 디스크 quota 계측이 없습니다': '사일로 전용 디스크 사용량을 측정할 수 없습니다',
+  '자기 cgroup v2를 확인할 수 없습니다': '사일로에 할당된 자원을 확인할 수 없습니다',
+  '자기 cgroup v2 CPU 시간 / 관측 시간': '관측 시간 동안 사용한 CPU 코어 수',
+  '자기 cgroup v2 / 할당 CPU 용량': '할당된 CPU 용량 대비 사용률',
+  '자기 cgroup v2 memory.current': '사일로가 사용 중인 메모리',
+  '자기 cgroup v2 / 메모리 한도': '할당된 메모리 한도 대비 사용률',
+}
+
+export function resourceDescription(value?: string): string {
+  if (!value) return '측정 범위 미확인'
+  if (value.startsWith('cgroup CPU 측정 불가:')) return 'CPU 사용량을 측정할 수 없습니다'
+  if (value.startsWith('cgroup 메모리 측정 불가:')) return '메모리 사용량을 측정할 수 없습니다'
+  return RESOURCE_DESCRIPTIONS[value] ?? value
+}
+
+export function groupDisplayName(group?: Pick<SiloGroupApi, 'description'>): string {
+  return group?.description?.trim() || '사일로 그룹'
 }
 
 export function mapRegisteredSilos(

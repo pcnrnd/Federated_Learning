@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ServingComparison, ServingRoute } from '@/types/simulation'
 import { useSimulationStore } from './useSimulationStore'
 import { useServingStore as store } from './useServingStore'
+import { shortLocalTime } from '@/api/mappers'
 import { ServingRoutesPanel } from '@/components/models/ServingRoutesPanel'
 
 const { get, mutation } = vi.hoisted(() => ({ get: vi.fn(), mutation: vi.fn() }))
@@ -13,8 +14,8 @@ const route: ServingRoute = { route_id: 'actual-route', primary_deployment_id: '
   previous_deployment_id: null, shadow_id: 'shadow-id', status: 'active', generation: 2, mirror_pct: 100,
   comparison_gate: null, comparison_started_at: null, created_at: 'today', changed_at: 'today',
   cleanup_deployment_ids: [], cleanup_pending: false, error: null }
-const comparison: ServingComparison = { route_id: route.route_id, generation: 2, window_start: 'observed-start',
-  window_end: 'observed-end', window_seconds: 60, request_count: 2, pending: 0, interrupted: 0, pairs: 1,
+const comparison: ServingComparison = { route_id: route.route_id, generation: 2, window_start: '2026-12-01T01:30:00Z',
+  window_end: '2026-12-01T01:31:00Z', window_seconds: 60, request_count: 2, pending: 0, interrupted: 0, pairs: 1,
   difference_count: 1, mean_abs_difference: 2, latest_pair_at: 'observed-pair', roles: {
     primary: { requests: 2, successes: 2, errors: 0, interrupted: 0, measured_requests: 2, mean_latency_ms: 12, throughput_rps: .1 },
     shadow: { requests: 2, successes: 1, errors: 1, interrupted: 0, measured_requests: 1, mean_latency_ms: 15, throughput_rps: .1 },
@@ -74,7 +75,9 @@ test('승격 거부와 실제 비교 N/window/역할별 측정 오류는 화면�
   expect(await store.getState().action('promote')).toBe(false)
   expect(store.getState().routes[0].primary_deployment_id).toBe('real-primary')
   const html = renderToStaticMarkup(<ServingRoutesPanel />)
-  for (const value of ['observed-start', 'observed-end', '실제 gate 미충족', 'real-primary', 'real-shadow', '예측 차이는 정확도 지표가 아닙니다']) {
+  for (const value of [shortLocalTime(comparison.window_start), shortLocalTime(comparison.window_end), '실제 gate 미충족', '배포 정보 없음', '예측 차이는 정확도 지표가 아닙니다']) {
     expect(html).toContain(value)
   }
+  expect(html).not.toContain('real-primary')
+  expect(html).not.toContain('real-shadow')
 })

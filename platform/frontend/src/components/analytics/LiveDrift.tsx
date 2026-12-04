@@ -1,3 +1,5 @@
+import { siloDisplayName } from '@/lib/siloResources'
+import { shortLocalTime } from '@/api/mappers'
 import { isLiveConfigured } from '@/api/client'
 import { driftAvailabilityLabel, driftScopeKey, parseDriftDraft, type DriftPolicyDraft } from '@/lib/distributionDrift'
 import { useMonitoringStore } from '@/store/useMonitoringStore'
@@ -25,16 +27,16 @@ function Observation({ row, unavailable }: ObservationProps) {
   const label = unavailable ? '갱신 실패 · 현재 판단 불가' : row.state === 'ready' && row.severity ? severityLabel[row.severity] : driftAvailabilityLabel[row.state]
   const level = unavailable || row.state !== 'ready' ? 'warn' : row.severity === 'stable' ? 'ok' : row.severity === 'critical' ? 'alert' : 'warn'
   return <>
-    <h4>{row.model_name}@{row.version} · {row.node_id} · {row.feature}</h4>
+    <h4>{row.model_name}@{row.version} · {siloDisplayName(row.node_id)} · {row.feature}</h4>
     <p role={row.state !== 'ready' || row.severity !== 'stable' ? 'status' : undefined}>
       <strong className={`drift-badge drift-badge-${level}`}>{label}</strong> · PSI {unavailable || row.psi === null ? '계산할 수 없음' : row.psi.toFixed(6)}
     </p>
     <p>{row.reason}</p>
-    <p>기준 시점: {row.baseline_at ?? '미선택'}<br />현재 시점: {row.current_at ?? '미수집'}</p>
+    <p>기준 시점: {row.baseline_at ? shortLocalTime(row.baseline_at) : '미선택'}<br />현재 시점: {row.current_at ? shortLocalTime(row.current_at) : '미수집'}</p>
     <p>기준 N {count(row.baseline_total_count)} / 유효 {count(row.baseline_valid_count)} / 제외 {count(row.baseline_excluded_count)}<br />
       현재 N {count(row.current_total_count)} / 유효 {count(row.current_valid_count)} / 제외 {count(row.current_excluded_count)}</p>
-    <p>기준 관측 창: {row.baseline_window_start ?? '없음'} ~ {row.baseline_window_end ?? '없음'}<br />
-      현재 관측 창: {row.window_start ?? '없음'} ~ {row.window_end ?? '없음'}</p>
+    <p>기준 관측 창: {row.baseline_window_start ? shortLocalTime(row.baseline_window_start) : '없음'} ~ {row.baseline_window_end ? shortLocalTime(row.baseline_window_end) : '없음'}<br />
+      현재 관측 창: {row.window_start ? shortLocalTime(row.window_start) : '없음'} ~ {row.window_end ? shortLocalTime(row.window_end) : '없음'}</p>
     <p>적용 정책: {row.policy ? `v${row.policy.policy_version} · 경고 PSI ${row.policy.warning_threshold} / 경보 PSI ${row.policy.critical_threshold}` : '미설정'}</p>
     <details><summary>관측 계보</summary><p style={{ overflowWrap: 'anywhere' }}>
       분포 설정: {row.config_id}<br />정책: {row.policy?.policy_id ?? '없음'}<br />
@@ -55,8 +57,8 @@ function DriftAlerts({ row }: ObservationProps) {
     {!matching.length && <p>이 대상의 경고가 없습니다.</p>}
     {matching.map((alert) => <div key={alert.alert_id} className="glass-panel content-card">
       <p><strong>{statusLabel[alert.status]}</strong> · {severityLabel[alert.severity]} · 정책 v{alert.policy_version}</p>
-      <p>{alert.message} · {alert.node_id} · {alert.feature}</p>
-      <p>발생 {alert.triggered_at}{alert.acked_at && ` / 확인 ${alert.acked_at}`}{alert.resolved_at && ` / 해소 ${alert.resolved_at}`}</p>
+      <p>{alert.message} · {siloDisplayName(alert.node_id)} · {alert.feature}</p>
+      <p>발생 {shortLocalTime(alert.triggered_at)}{alert.acked_at && ` / 확인 ${shortLocalTime(alert.acked_at)}`}{alert.resolved_at && ` / 해소 ${shortLocalTime(alert.resolved_at)}`}</p>
       <details><summary>경고 계보</summary><p style={{ overflowWrap: 'anywhere' }}>
         관측 {alert.event_id}<br />해소 관측 {alert.resolved_by_event_id ?? '없음'}</p></details>
       {alert.status === 'open' && <button className="btn btn-secondary" disabled={pending}
@@ -83,7 +85,7 @@ export function LiveDriftCard({ compact = false }: { compact?: boolean }) {
       <select id="live-drift-scope" className="model-input" value={state.selectedScope ?? ''} disabled={state.livePending}
         onChange={(event) => state.selectLiveScope(event.target.value)}>
         {state.liveRows.map((value) => <option key={driftScopeKey(value)} value={driftScopeKey(value)}>
-          {value.model_name}@{value.version} · {value.feature} · {value.node_id} · {value.config_id.slice(0, 8)}
+          {value.model_name}@{value.version} · {value.feature} · {siloDisplayName(value.node_id)} · {value.config_id.slice(0, 8)}
         </option>)}
       </select>
       {row && <><Observation row={row} unavailable={Boolean(state.liveError)} /><DriftAlerts row={row} /></>}

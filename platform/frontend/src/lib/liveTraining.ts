@@ -34,6 +34,8 @@ function xgbTrainingRequest(draft: Record<string, string>) {
 }
 
 export function liveTrainingRequest(draft: Record<string, string>) {
+  if (!draft.version?.trim()) throw new Error('등록 모델 버전을 입력하세요')
+  if (!draft.target?.trim()) throw new Error('타깃 열을 입력하세요')
   if (draft.solver === 'xgboost') return xgbTrainingRequest(draft)
   const features = draft.features.split(',').map((value) => value.trim()).filter(Boolean)
   if (draft.initial.split(',').some((value) => !value.trim())) throw new Error('빈 초기 파라미터는 사용할 수 없습니다')

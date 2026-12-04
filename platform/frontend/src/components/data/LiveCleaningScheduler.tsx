@@ -1,3 +1,4 @@
+import { groupDisplayName } from '@/lib/siloResources'
 import { CleaningFields } from '@/components/recipes/CleaningFields'
 import { CLEANING_STATUS_LABEL as STATUS } from '@/lib/screenLabels'
 import { useDataStore } from '@/store/useDataStore'
@@ -12,7 +13,7 @@ export function LiveCleaningScheduler() {
     <form className="silo-register-form" onSubmit={(event) => { event.preventDefault(); void state.createLiveJob() }}>
       <CleaningFields idPrefix="live-cleaning" values={state.liveDraft} disabled={state.livePending} onPatch={state.patchLiveDraft} />
       <label className="control-group">대상 그룹<select className="model-input" value={state.liveDraft.group_id} onChange={(event) => state.patchLiveDraft({ group_id: event.target.value })}>
-        <option value="">그룹 선택</option>{groups.map((g) => <option key={g.group_id} value={g.group_id}>{g.group_id}</option>)}
+        <option value="">그룹 선택</option>{groups.map((g) => <option key={g.group_id} value={g.group_id}>{groupDisplayName(g)}</option>)}
       </select></label>
       <button className="btn btn-primary" disabled={state.livePending} type="submit">정제 예약 저장</button>
     </form>

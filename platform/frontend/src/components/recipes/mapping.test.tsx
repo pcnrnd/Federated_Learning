@@ -102,7 +102,7 @@ test('시험 실행 결과는 사일로별 건수만, 1~9건은 10 미만으로,
 
   expect(text).toContain('1,200')
   expect(text).toContain('결측 행 제거 · 제거 행 수 10 미만')
-  expect(text).toContain('수평 결합 · 원천별 입력 행 수 (병원A) 40')
+  expect(text).toContain('수평 결합 · 원천별 입력 행 수 · 원천 1 40')
   expect(text).toContain('기록 변환 · 사유별 변환 실패 수 12')
   expect(text).toContain('데이터셋을 찾지 못했습니다.')
   expect(text).toContain('회신 없음')

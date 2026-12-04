@@ -1,6 +1,7 @@
 import '@/test/currentSnapshotSsr'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { shortLocalTime } from '@/api/mappers'
 import { LiveDriftCard, LiveDriftSettings } from '@/components/analytics/LiveDrift'
 import { draftForPolicy, driftScopeKey, emptyDriftDraft } from '@/lib/distributionDrift'
 import { useSimulationStore } from '@/store/useSimulationStore'
@@ -54,8 +55,8 @@ afterEach(() => { releases.splice(0).forEach((release) => release()); vi.restore
 test('실제 PSI·N·버전·창·계보를 표시하고 데모의 90%를 대신 쓰지 않는다', async () => {
   await loaded()
   const content = html()
-  for (const value of ['1.200000', 'ridge-model@2.1.0', 'silo-01', '기준 N 101', '현재 N 203',
-    '2026-10-20T00:11:00Z', 'baseline-report', 'current-report', '실제 PSI 임계 초과']) expect(content).toContain(value)
+  for (const value of ['1.200000', 'ridge-model@2.1.0', '사일로1', '기준 N 101', '현재 N 203',
+    shortLocalTime('2026-10-20T00:11:00Z'), 'baseline-report', 'current-report', '실제 PSI 임계 초과']) expect(content).toContain(value)
   expect(content).not.toContain('90.0%')
   expect(content).toContain('백분율이 아닙니다')
 })

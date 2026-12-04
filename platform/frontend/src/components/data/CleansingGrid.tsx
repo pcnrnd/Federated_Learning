@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatNumber } from '@/lib/format'
-import { cachedStepCatalog, counterLabel, loadStepCatalog, type StepCatalogEntry } from '@/lib/recipes'
+import { cachedStepCatalog, counterLabel, counterSourceNumbers, loadStepCatalog, type StepCatalogEntry } from '@/lib/recipes'
 import { resolveUiDataMode } from '@/lib/uiMode'
 import { useSimulationStore } from '@/store/useSimulationStore'
 import type { SiloData } from '@/types/simulation'
@@ -59,6 +59,7 @@ export function CounterList({ counters }: { counters: Record<string, number> }) 
   const [expanded, setExpanded] = useState(false)
   const catalog = useStepCatalog()
   const entries = Object.entries(counters)
+  const sources = counterSourceNumbers(catalog, Object.keys(counters))
   if (entries.length === 0) return <span className="cleanse-counter-empty">—</span>
   const hidden = entries.length - COUNTER_PREVIEW_LIMIT
   const visible = expanded || hidden <= 0 ? entries : entries.slice(0, COUNTER_PREVIEW_LIMIT)
@@ -66,7 +67,7 @@ export function CounterList({ counters }: { counters: Record<string, number> }) 
     <div className="cleanse-counters" title="정제 단계별 적용 건수">
       {visible.map(([step, n]) => (
         <span key={step} className="cleanse-counter">
-          {counterLabel(catalog, step)} {formatNumber(n)}
+          {counterLabel(catalog, step, sources)} {formatNumber(n)}
         </span>
       ))}
       {hidden > 0 && (

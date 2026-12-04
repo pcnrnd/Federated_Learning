@@ -120,7 +120,7 @@ export function JobScheduler() {
             <tr>
               <th>작업명</th>
               <th>대상 사일로</th>
-              <th>스케줄 (cron)</th>
+              <th>실행 일정</th>
               <th>의존 작업</th>
               <th>상태</th>
               <th className="ta-right">액션</th>

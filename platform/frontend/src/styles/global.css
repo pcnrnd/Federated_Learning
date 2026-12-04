@@ -3811,3 +3811,20 @@ span.dep-state-failed.dep-state-badge {
   stroke-width: 4px;
   stroke-linejoin: round;
 }
+
+.recipe-list-table th:last-child,
+.recipe-list-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.input-with-unit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.input-with-unit > input {
+  flex: 1;
+  min-width: 0;
+}

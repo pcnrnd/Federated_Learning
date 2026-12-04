@@ -40,7 +40,6 @@ export function RecipeEditor({
 }: RecipeEditorProps) {
   const editing = draft !== null
   const stepCount = draft?.steps.length ?? recipe?.steps.length ?? 0
-  const hasMapping = Boolean(draft?.mapping ?? recipe?.mapping)
   const canExport = (draft?.steps.length ?? 0) > 0 || (recipe?.steps.length ?? 0) > 0
   const versionChoices = recipe && !versions.includes(recipe.version) ? [recipe.version, ...versions] : versions
 
@@ -139,7 +138,7 @@ export function RecipeEditor({
             />
           </label>
         </div>
-        <p className="desc">단계 {stepCount}개{hasMapping ? ' · 매핑표를 함께 저장합니다.' : ''}</p>
+        <p className="desc">{editing ? '저장할 단계' : '단계'} {stepCount}개{(draft?.mapping ?? recipe?.mapping) && ' · 매핑표 포함'}</p>
         <StepEditor
           steps={draft?.steps ?? recipe?.steps ?? []}
           catalog={catalog}

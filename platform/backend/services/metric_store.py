@@ -136,6 +136,7 @@ def query(
     end_time: str | None = None,
     offset: int = 0,
     limit: int | None = None,
+    recent: bool = False,
 ) -> tuple[list[MetricSample], int]:
     """필터링된 메트릭 샘플과 전체 건수를 반환 (시간 오름차순)."""
     sqlite_rows = _query_sqlite(
@@ -169,11 +170,11 @@ def query(
             all_samples = [s for s in all_samples if s.timestamp <= end_time]
 
     total = len(all_samples)
-    if limit is None:
-        return all_samples[offset:], total
-    # 최신 표본부터 페이지를 세고, 각 페이지 안에서는 시간 오름차순을 유지한다.
-    end = max(0, total - offset)
-    return all_samples[max(0, end - limit):end], total
+    if recent and limit is not None:
+        end = max(0, total - offset)
+        return all_samples[max(0, end - limit):end], total
+    end = None if limit is None else offset + limit
+    return all_samples[offset:end], total
 
 
 def latest(

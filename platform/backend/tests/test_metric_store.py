@@ -35,12 +35,44 @@ def test_query_pages_latest_500_samples_in_chronological_order():
     for i in reversed(range(502)):
         metric_store.ingest(_sample(i, f"2026-05-14T00:{i // 60:02d}:{i % 60:02d}Z"))
 
-    latest, total = metric_store.query(metric="accuracy", limit=500)
-    older, _ = metric_store.query(metric="accuracy", offset=500, limit=500)
+    latest, total = metric_store.query(metric="accuracy", limit=500, recent=True)
+    older, _ = metric_store.query(metric="accuracy", offset=500, limit=500, recent=True)
 
     assert total == 502
     assert [sample.value for sample in latest] == list(range(2, 502))
     assert [sample.value for sample in older] == [0, 1]
+
+
+@pytest.fixture
+def metrics_api():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    for i in reversed(range(501)):
+        metric_store.ingest(_sample(i, f"2026-05-14T00:{i // 60:02d}:{i % 60:02d}Z"))
+    return TestClient(app)
+
+
+@pytest.mark.unit
+def test_chart_window_ends_with_latest_sample(metrics_api):
+    response = metrics_api.get("/api/monitoring/metrics?recent=true&metric=accuracy&limit=500")
+    assert response.status_code == 200
+    assert [item["value"] for item in response.json()["items"]] == list(range(1, 501))
+
+
+@pytest.mark.unit
+def test_default_metric_pages_are_consecutive(metrics_api):
+    url = "/api/monitoring/metrics?metric=accuracy&limit=200"
+    pages = [metrics_api.get(f"{url}&offset={offset}").json() for offset in (0, 200)]
+    assert [item["value"] for page in pages for item in page["items"]] == list(range(400))
+
+
+@pytest.mark.unit
+def test_total_includes_all_filtered_samples_even_past_end(metrics_api):
+    for recent in ("true", "false"):
+        page = metrics_api.get(f"/api/monitoring/metrics?metric=accuracy&recent={recent}&offset=501").json()
+        assert page["items"] == []
+        assert page["total"] == 501
 
 
 @pytest.mark.unit

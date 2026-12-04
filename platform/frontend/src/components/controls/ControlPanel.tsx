@@ -1,3 +1,4 @@
+import { groupDisplayName } from '@/lib/siloResources'
 import { useEffect, useState } from 'react'
 import type { TrainingJobApi } from '@/api/client'
 import { isLiveConfigured } from '@/api/client'
@@ -7,6 +8,7 @@ import { liveTrainingRequest } from '@/lib/liveTraining'
 import { CleaningFields } from '@/components/recipes/CleaningFields'
 import {
   initialTrainingDraftRecord,
+  trainingFieldHint,
   TRAINING_FORM_FIELDS,
 } from '@/lib/pipelineFields'
 import { trainingJobActionPath } from '@/lib/trainingJobPaths'
@@ -229,7 +231,6 @@ export function ControlPanel() {
         <h3>
           <i className="fa-solid fa-sliders" /> {mode === 'demo' ? '시뮬레이션 구성 및 제어' : '학습 구성 및 제어'}
         </h3>
-        {mode === 'demo' && <span className="desc">Simulation Settings</span>}
       </div>
       <div className="card-body">
         {mode === 'unconfigured' && (
@@ -375,7 +376,7 @@ export function ControlPanel() {
                 setSelectedJobId(event.target.value)
               }}
             >
-              <option value="">작업 선택 (일시정지·재개·취소에 필요)</option>
+              <option value="">작업 선택</option>
               {liveJobs.map((job) => (
                 <option key={job.job_id} value={job.job_id}>
                   {job.job_id} · {TRAINING_JOB_STATUS_LABEL[job.status]} · {job.rounds_completed}/{job.max_rounds}
@@ -409,6 +410,7 @@ export function ControlPanel() {
                 <label key={key} className="control-group">
                   {label}
                   <input
+                    aria-describedby={trainingFieldHint(key) ? `control-hint-${key}` : undefined}
                     id={`control-training-${key}`}
                     className="model-input"
                     value={value}
@@ -416,6 +418,7 @@ export function ControlPanel() {
                     title={sliderBound ? '메인 슬라이더와 연동됩니다.' : undefined}
                     onChange={(event) => patchDraft({ [key]: event.target.value })}
                   />
+                  {trainingFieldHint(key) && <small id={`control-hint-${key}`}>{trainingFieldHint(key)}</small>}
                 </label>
               )
             })}
@@ -440,7 +443,7 @@ export function ControlPanel() {
                   .filter((group) => !group.aggregator_node_id)
                   .map((group) => (
                     <option key={group.group_id} value={group.group_id}>
-                      {group.group_id}
+                      {groupDisplayName(group)}
                     </option>
                   ))}
               </select>

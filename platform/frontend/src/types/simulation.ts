@@ -241,6 +241,7 @@ export interface Deployment {
   /** 일괄 배포 주기(초). batch 전략에서만 사용 */
   intervalSec?: number
   state: DeployState
+  createdAt?: string
   ts: string
   targetNodeIds?: string[]
   env?: Record<string, string>

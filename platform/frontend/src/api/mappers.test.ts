@@ -9,6 +9,7 @@ import {
   mapApiDeployments,
   mapCleaningJobs,
   mapMetricsToChartPoints,
+  recentTrainingAccuracy,
   mapMetricsToMonitorPoints,
   mapModelsToVersions,
   mapUsageToSilos,
@@ -22,6 +23,8 @@ import type {
   CleaningJobApi,
   DeploymentEntryApi,
   MetricSample,
+  TrainingJobApi,
+  TrainingRoundSummary,
   ModelEntryApi,
   ResourceUsageSummary,
 } from '@/api/client'
@@ -156,7 +159,8 @@ describe('mapApiDeployments', () => {
       strategy: 'realtime',
       targetSiloIds: [1, 2],
       state: 'rolled_back',
-      ts: '08:45:12',
+      ts: shortLocalTime(deploymentEntry().created_at),
+      createdAt: deploymentEntry().created_at,
       targetNodeIds: ['silo-1', 'silo-2'],
       env: { APP: 'preserved' },
       inferencePort: 8000,
@@ -240,7 +244,7 @@ describe('mapCleaningJobs', () => {
     expect(Object.keys(result.dataBySilo)).toHaveLength(2)
     expect(Object.values(result.dataBySilo).map((s) => s.cleansePct).sort()).toEqual([0, 50])
     expect(Object.values(result.dataBySilo).every((s) => s.shardCount === 4)).toBe(true)
-    expect(result.jobs[0]).toMatchObject({ progress: 25, occurrence: 2, generation: 1, dependsOn: ['pre'], errors: ['silo-01: 일시 실패'], events: input.events })
+    expect(result.jobs[0]).toMatchObject({ progress: 25, occurrence: 2, generation: 1, dependsOn: ['pre'], errors: ['사일로1: 일시 실패'], events: input.events })
   })
   test('maps shard status/counters into per-silo data and job summaries', () => {
     const { dataBySilo, jobs } = mapCleaningJobs([cleaningJob()])
@@ -474,4 +478,24 @@ describe('baselineKey', () => {
       baselineKey({ model_name: 'demo-alpha', version: '1.0.0', feature: 'age', bin_count: 5 }),
     ).toBe('demo-alpha::1.0.0::age')
   })
+})
+
+test('최근 완료 작업의 마지막 라운드에 연결된 학습 측정값만 표시한다', () => {
+  const job: TrainingJobApi = { job_id: 'new', model_name: 'm', version: '1', status: 'completed',
+    rounds_completed: 1, max_rounds: 1, current_round_id: null, last_completed_round_id: 'r2',
+    last_round_completed_at: '2026-12-02T00:00:00Z' }
+  const previous = { ...job, job_id: 'old', last_completed_round_id: 'r1', last_round_completed_at: '2026-12-01T00:00:00Z' }
+  const round: TrainingRoundSummary = { round_id: 'r2', status: 'completed', contributors: [], total_samples: 10,
+    result: { result_id: 'res2', parameters: [], parameter_dim: 0, total_samples: 10, format: 'ridge-v1',
+      checksum: '', features: null, target: null } }
+  const measured = modelEntry({ metadata: { result_id: 'res2', training_data_accuracy: 0.25 } })
+  expect(recentTrainingAccuracy([previous, job], [round], [measured])).toBe(25)
+  expect(recentTrainingAccuracy([job], [round], [modelEntry({ metadata: { result_id: 'res2', accuracy: 0.99 } })])).toBeNull()
+  expect(recentTrainingAccuracy([previous, job], [{ ...round, round_id: 'r1' }], [measured])).toBeNull()
+  expect(recentTrainingAccuracy([], [round], [measured])).toBeNull()
+})
+
+test('관측 시각은 브라우저 현지 시각으로 표시한다', () => {
+  const date = new Date(2026, 0, 2, 3, 4)
+  expect(shortLocalTime(date.toISOString())).toBe('01-02 03:04')
 })

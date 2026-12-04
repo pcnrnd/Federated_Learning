@@ -35,7 +35,7 @@ export function SiloRegisterForm({ onClose }: SiloRegisterFormProps) {
       <div className="model-form-grid">
         {isLive ? <div className="control-group">
           <label htmlFor="new-silo-id">사일로 식별자</label>
-          <input id="new-silo-id" className="model-input" value={siloId} placeholder="예: silo-7" onChange={(e) => patchRegistration({ siloId: e.target.value })} />
+          <input id="new-silo-id" className="model-input" value={siloId} onChange={(e) => patchRegistration({ siloId: e.target.value })} />
         </div> : <div className="control-group">
           <label htmlFor="new-silo-parent">상위 사일로</label>
           <select
@@ -60,7 +60,6 @@ export function SiloRegisterForm({ onClose }: SiloRegisterFormProps) {
             type="text"
             className="model-input"
             value={name}
-            placeholder="예: 노드13"
             onChange={(e) => patchRegistration({ name: e.target.value })}
           />
         </div>
@@ -72,21 +71,23 @@ export function SiloRegisterForm({ onClose }: SiloRegisterFormProps) {
             type="text"
             className="model-input"
             value={endpoint}
-            placeholder="tcp://10.0.x.x:2375"
             onChange={(e) => patchRegistration({ endpoint: e.target.value })}
           />
         </div>
 
         <div className="control-group">
-          <label htmlFor="new-silo-interval">파라미터 수집 주기 (초)</label>
-          <input
-            id="new-silo-interval"
-            type="number"
-            className="model-input"
-            min={5}
-            value={collectIntervalSec}
-            onChange={(e) => patchRegistration({ collectIntervalSec: Number(e.target.value) })}
-          />
+          <label htmlFor="new-silo-interval">수집 주기</label>
+          <span className="input-with-unit">
+            <input
+              id="new-silo-interval"
+              type="number"
+              className="model-input"
+              min={5}
+              value={collectIntervalSec}
+              onChange={(e) => patchRegistration({ collectIntervalSec: Number(e.target.value) })}
+            />
+            <span>초</span>
+          </span>
         </div>
       </div>
 

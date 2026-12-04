@@ -1,3 +1,5 @@
+import { trainingFieldHint } from '@/lib/pipelineFields'
+import { groupDisplayName } from '@/lib/siloResources'
 import { useEffect, useState } from 'react'
 import type { TrainingRoundSummary } from '@/api/client'
 import { liveTrainingRequest } from '@/lib/liveTraining'
@@ -18,7 +20,7 @@ export function LiveRoundResult({ round }: { round: TrainingRoundSummary }) {
 
 const FIELDS = [
   ['job_id', '학습 작업 이름'], ['model_name', '등록 모델 이름'], ['version', '등록 모델 버전'],
-  ['features', '특징 순서 (쉼표 구분)'], ['target', '타깃 열'], ['initial', '최초 파라미터 (특징 순서, 마지막 편향)'],
+  ['features', '특징 순서'], ['target', '타깃 열'], ['initial', '최초 파라미터'],
   ['l2', 'Ridge 정규화'], ['step_size', '학습률'], ['steps', '로컬 업데이트 횟수'],
   ['max_rounds', '연속 라운드 수'], ['min_contributions', '중앙 대표 정족수'],
 ] as const
@@ -26,8 +28,8 @@ const FIELDS = [
 export function LiveTrainingScheduler() {
   const groups = useSiloStore((state) => state.groups)
   const cleaning = useDataStore((state) => state.liveCleaningJobs)
-  const [draft, setDraft] = useState<Record<string, string>>({ job_id: '', model_name: '', version: '1.0.0',
-    group_id: '', cleaning_job_id: '', features: 'x1,x2,x3', target: 'y', initial: '0,0,0,0',
+  const [draft, setDraft] = useState<Record<string, string>>({ job_id: '', model_name: '', version: '',
+    group_id: '', cleaning_job_id: '', features: '', target: '', initial: '',
     l2: '0.001', step_size: '0.0001', steps: '1', max_rounds: '2', min_contributions: '1' })
   const jobs = useLiveTrainingStore((state) => state.jobs)
   const rounds = useLiveTrainingStore((state) => state.rounds)
@@ -50,10 +52,11 @@ export function LiveTrainingScheduler() {
     }}>
       {FIELDS.map(([key, label]) => <label className="control-group" key={key}>{label}
         <input className="model-input" required value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+        {trainingFieldHint(key) && <small>{trainingFieldHint(key)}</small>}
       </label>)}
       <label className="control-group">학습 루트 그룹<select required className="model-input" value={draft.group_id} onChange={(event) => setDraft({ ...draft, group_id: event.target.value,
         min_contributions: String(groups.find((group) => group.group_id === event.target.value)?.member_node_ids.length ?? 1) })}>
-        <option value="">그룹 선택</option>{groups.filter((group) => !group.aggregator_node_id).map((group) => <option key={group.group_id} value={group.group_id}>{group.group_id}</option>)}
+        <option value="">그룹 선택</option>{groups.filter((group) => !group.aggregator_node_id).map((group) => <option key={group.group_id} value={group.group_id}>{groupDisplayName(group)}</option>)}
       </select></label>
       <label className="control-group">정제 작업<select required className="model-input" value={draft.cleaning_job_id} onChange={(event) => setDraft({ ...draft, cleaning_job_id: event.target.value })}>
         <option value="">작업 선택</option>{cleaning.map((job) => <option key={job.jobId} value={job.jobId}>{job.jobId} · {CLEANING_STATUS_LABEL[job.status]}</option>)}

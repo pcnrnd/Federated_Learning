@@ -1,3 +1,4 @@
+import { groupDisplayName } from '@/lib/siloResources'
 import { useState, type FormEvent } from 'react'
 import { CleaningFields } from '@/components/recipes/CleaningFields'
 import { TrainingModelFields } from '@/components/data/TrainingModelFields'
@@ -113,7 +114,6 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
             className="model-input"
             value={demoEditable ? name : liveDraft.job_id}
             disabled={mode === 'unconfigured'}
-            placeholder={demoEditable ? '예: 이상치 제거 (Outlier)' : '작업 이름'}
             onChange={(e) =>
               demoEditable ? setName(e.target.value) : patchLiveDraft({ job_id: e.target.value })
             }
@@ -121,7 +121,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
         </div>
 
         <div className="control-group">
-          <label htmlFor="new-job-schedule">스케줄 (cron / 주기)</label>
+          <label htmlFor="new-job-schedule">실행 일정</label>
           <input
             id="new-job-schedule"
             type="text"
@@ -197,7 +197,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
               <option value="">그룹 선택</option>
               {groups.map((g) => (
                 <option key={g.group_id} value={g.group_id}>
-                  {g.group_id}
+                  {groupDisplayName(g)}
                 </option>
               ))}
             </select>
@@ -236,7 +236,7 @@ export function UnifiedPipelineForm({ onClose }: UnifiedPipelineFormProps) {
               <option value="">그룹 선택</option>
               {groups.filter((group) => !group.aggregator_node_id).map((group) => (
                 <option key={group.group_id} value={group.group_id}>
-                  {group.group_id}
+                  {groupDisplayName(group)}
                 </option>
               ))}
             </select>

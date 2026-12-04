@@ -1,3 +1,5 @@
+import { useSiloName } from '@/hooks/useSiloName'
+import { shortLocalTime } from '@/api/mappers'
 import { DEPLOY_STRATEGY_META } from '@/constants/simulation'
 import { useModelStore } from '@/store/useModelStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
@@ -21,14 +23,15 @@ const STATE_CLASS: Record<DeployState, string> = {
   rolled_back: 'dep-state-failed',
 }
 
-function scopeText(d: Deployment): string {
-  if (d.targetNodeIds) return `${d.targetNodeIds.join(', ')}${d.strategy === 'batch' ? ` · 주기 ${d.intervalSec}초` : ''}`
+function scopeText(d: Deployment, siloName: (id: string) => string): string {
+  if (d.targetNodeIds) return `${d.targetNodeIds.map(siloName).join(', ')}${d.strategy === 'batch' ? ` · 주기 ${d.intervalSec}초` : ''}`
   if (d.strategy === 'edge') return `사일로 ${d.targetSiloIds.length}곳`
   if (d.strategy === 'batch') return `전체 사일로 · 주기 ${d.intervalSec ?? 0}초`
   return '전체 사일로'
 }
 
 export function DeploymentTimeline() {
+  const siloName = useSiloName()
   const deployments = useModelStore((s) => s.deployments)
   const rollbackDeployment = useModelStore((s) => s.rollbackDeployment)
   const retryDeployment = useModelStore((s) => s.retryDeployment)
@@ -60,16 +63,15 @@ export function DeploymentTimeline() {
                 <div className="deploy-item-main">
                   <span className="deploy-item-model">{d.modelLabel}</span>
                   <span className="deploy-item-meta">
-                    <i className={`fa-solid ${meta.icon}`} /> {meta.label} · {scopeText(d)} · {d.ts}
+                    <i className={`fa-solid ${meta.icon}`} /> {meta.label} · {scopeText(d, siloName)} · {d.ts}
                   </span>
-                  {d.isSchedule && <span className="desc">일정 {d.scheduleActive ? '활성' : '중지'} · 완료 {d.occurrence ?? 0}회 · 다음 예정 {d.nextDueAt ?? '없음'}</span>}
-                  {d.imageId && <span className="desc">실제 검증 {d.verifiedAt ?? '미완료'}</span>}
+                  {d.isSchedule && <span className="desc">일정 {d.scheduleActive ? '활성' : '중지'} · 완료 {d.occurrence ?? 0}회 · 다음 예정 {d.nextDueAt ? shortLocalTime(d.nextDueAt) : '없음'}</span>}
+                  {d.imageId && <span className="desc">실제 검증 {d.verifiedAt ? shortLocalTime(d.verifiedAt) : '미완료'}</span>}
                   {!mock && !d.isSchedule && d.state === 'done' && !d.verifiedAt && <span className="desc">기존 기록 · 실제 예측 검증 미확인</span>}
                   {d.env && Object.keys(d.env).length > 0 && <span className="desc">환경변수: {Object.keys(d.env).join(', ')}</span>}
                   {d.error && <span role="alert" className="deploy-item-error">{d.error}{d.cleanupPending ? ' · 정리 확인 필요' : ''}</span>}
                   {d.targets && <ul>{Object.entries(d.targets).map(([node, target]) => <li key={node}>
-                    {node}: {target.status === 'running' ? '기동·예측 확인' : target.status === 'failed' ? '실패' : '확인 대기'}
-                    {target.endpoint && ` · ${target.endpoint}`}{target.error_code && ` · ${target.error_code}`}
+                    {siloName(node)}: {target.status === 'running' ? '기동·예측 확인' : target.status === 'failed' ? '실패' : '확인 대기'}
                   </li>)}</ul>}
                 </div>
                 <span className={`dep-state-badge ${STATE_CLASS[d.state]}`}>

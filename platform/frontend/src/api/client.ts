@@ -265,6 +265,7 @@ export interface TrainingRoundSummary {
 }
 
 export interface RidgeResultApi {
+  training_data_accuracy?: number | null
   result_id: string
   checksum: string
   parameters: number[]
@@ -278,6 +279,8 @@ export interface RidgeResultApi {
 }
 
 export interface TrainingJobApi {
+  last_round_completed_at?: string | null
+  updated_at?: string
   job_id: string
   model_name: string
   version: string

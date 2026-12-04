@@ -2,10 +2,10 @@ import { useEffect } from 'react'
 import {
   apiGet, isLiveConfigured, type CleaningJobApi, type DeploymentEntryApi,
   type MetricSample, type ModelEntryApi, type PackageRecordApi, type Paginated,
-  type ResourceLimit, type ResourceUsageSummary, type TrainingRoundSummary,
+  type ResourceLimit, type ResourceUsageSummary, type TrainingRoundSummary, type TrainingJobApi,
   type SiloRegistrationApi, type SiloGroupApi,
 } from '@/api/client'
-import { mapApiDeployments, mapCleaningJobs, mapMetricsToChartPoints,
+import { mapApiDeployments, mapCleaningJobs, recentTrainingAccuracy, mapMetricsToChartPoints,
   mapMetricsToMonitorPoints, mapModelsToVersions } from '@/api/mappers'
 import { dataSourceGuard } from '@/lib/dataSource'
 import { mapRegisteredSilos } from '@/lib/siloResources'
@@ -14,7 +14,7 @@ import { useModelStore } from '@/store/useModelStore'
 import { useSiloStore } from '@/store/useSiloStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
 
-const query = (metric: string) => `/api/monitoring/metrics?metric=${metric}&limit=500`
+const query = (metric: string) => `/api/monitoring/metrics?metric=${metric}&limit=500&recent=true`
 
 /** 한 API 실패가 다른 화면의 실제 기록을 숨기지 않는다. 실패를 빈 데이터로 대체하지 않는다. */
 export async function pollLiveData(): Promise<void> {
@@ -34,13 +34,14 @@ export async function pollLiveData(): Promise<void> {
     }
     catch (error) { errors.push(error instanceof Error ? error.message : String(error)); return undefined }
   }
-  const [usage, limits, accuracy, throughput, latency, rounds, cleaning, models, deployments, registrations, groups, packages] = await Promise.all([
+  const [usage, limits, accuracy, throughput, latency, rounds, cleaning, models, deployments, registrations, groups, packages, completedJobs] = await Promise.all([
     read<ResourceUsageSummary[]>('/api/resources/usage'), read<ResourceLimit[]>('/api/resources/limits'),
     read<Paginated<MetricSample>>(query('accuracy')), read<Paginated<MetricSample>>(query('throughput_rps')),
     read<Paginated<MetricSample>>(query('latency_ms')), read<TrainingRoundSummary[]>('/api/training-rounds'),
     read<CleaningJobApi[]>('/api/cleaning-jobs'), read<ModelEntryApi[]>('/api/models'),
     read<DeploymentEntryApi[]>('/api/deployments'), read<SiloRegistrationApi[]>('/api/silos'),
     read<SiloGroupApi[]>('/api/silo-groups'), read<PackageRecordApi[]>('/api/packaging'),
+    read<TrainingJobApi[]>('/api/training-jobs?status=completed'),
   ])
   if (!current()) return
   if (registrations && siloEpoch === useSiloStore.getState().mutationEpoch) {
@@ -59,6 +60,7 @@ export async function pollLiveData(): Promise<void> {
   }
   const store = useSimulationStore.getState()
   store.applyLiveSnapshot({
+    trainingAccuracy: completedJobs && rounds ? recentTrainingAccuracy(completedJobs, rounds, models ?? []) : null,
     ...(accuracy ? { chartPoints: mapMetricsToChartPoints(accuracy.items) } : {}),
     ...(throughput && latency ? { monitorPoints: mapMetricsToMonitorPoints(throughput.items, latency.items) } : {}),
     ...(rounds ? { currentRound: rounds.length } : {}),

@@ -46,13 +46,12 @@ export function PipelineRegisterForm({ onClose }: PipelineRegisterFormProps) {
             type="text"
             className="model-input"
             value={name}
-            placeholder="예: 이상치 제거 (Outlier)"
             onChange={(e) => setName(e.target.value)}
           />
         </div>
 
         <div className="control-group">
-          <label htmlFor="new-job-schedule">스케줄 (cron / 주기)</label>
+          <label htmlFor="new-job-schedule">실행 일정</label>
           <input
             id="new-job-schedule"
             type="text"

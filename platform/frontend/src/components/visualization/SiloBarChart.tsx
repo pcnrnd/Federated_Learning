@@ -1,3 +1,4 @@
+import { useSiloName } from '@/hooks/useSiloName'
 import {
   BarElement,
   CategoryScale,
@@ -23,6 +24,7 @@ interface SiloBarChartProps {
 
 /** 사일로 간 비교 (막대) — 막대 색은 사일로 고정색, 사일로명은 x축 라벨이 맡는다 */
 export function SiloBarChart({ input, yTitle, yMax }: SiloBarChartProps) {
+  const siloName = useSiloName()
   const theme = useSimulationStore((s) => s.theme)
 
   const options = useMemo<ChartOptions<'bar'>>(() => {
@@ -38,7 +40,7 @@ export function SiloBarChart({ input, yTitle, yMax }: SiloBarChartProps) {
 
   const data = useMemo(
     () => ({
-      labels: input.labels,
+      labels: input.labels.map(siloName),
       datasets: [
         {
           label: yTitle,
@@ -50,7 +52,7 @@ export function SiloBarChart({ input, yTitle, yMax }: SiloBarChartProps) {
         },
       ],
     }),
-    [input, yTitle, theme],
+    [input, yTitle, theme, siloName],
   )
 
   return (

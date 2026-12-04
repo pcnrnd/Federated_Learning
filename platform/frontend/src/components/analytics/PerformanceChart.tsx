@@ -141,7 +141,7 @@ export function PerformanceChart() {
         yAxisID: 'yAccuracy',
       },
       {
-        label: '글로벌 Loss',
+        label: '글로벌 오차',
         data: showPreview
           ? CHART_PREVIEW_POINTS.map((p) => p.loss)
           : chartPoints.map((p) => p.loss),
@@ -164,7 +164,7 @@ export function PerformanceChart() {
 
     if (showPreview) {
       datasets[0] = { ...datasets[0], label: '예상 정확도 추이' }
-      datasets[1] = { ...datasets[1], label: '예상 Loss 추이' }
+      datasets[1] = { ...datasets[1], label: '예상 오차 추이' }
     }
 
     // 서버 accuracy 조회에는 loss가 포함되지 않는다. 미관측 loss=0 선을 만들지 않는다.

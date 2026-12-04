@@ -1,3 +1,4 @@
+import { groupDisplayName, siloDisplayName } from '@/lib/siloResources'
 import { DEMO_SILO_GROUPS, groupNodes, useSiloStore } from '@/store/useSiloStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
 
@@ -9,7 +10,7 @@ export function SiloGroups() {
   const { silos, groups: serverGroups, groupDraft: draft, editingGroupId, editGroup, patchGroup, saveGroup, deleteGroup, pending } = useSiloStore()
   const nodes = groupNodes(silos, demo)
   const groups = demo ? DEMO_SILO_GROUPS : serverGroups
-  const nameOf = (id: string) => nodes.find((s) => s.serverId === id)?.name ?? id
+  const nameOf = (id: string) => nodes.find((s) => s.serverId === id)?.name ?? siloDisplayName(id)
   const locked = demo || pending
   return <section className="silo-group-panel" aria-label="서버 사일로 그룹">
     <div className="data-subhead"><i className="fa-solid fa-object-group" /> 사일로 그룹</div>
@@ -17,7 +18,7 @@ export function SiloGroups() {
     {groups.length === 0 ? <div className="deploy-empty">등록된 그룹이 없습니다. 아래에서 참여 사일로를 골라 그룹을 등록하세요.</div>
       : <div className="silo-group-grid">{groups.map((group) => <article key={group.group_id} className="silo-group-card">
         <div className="silo-group-card-head">
-          <strong className="silo-group-name" title={group.group_id}>{group.group_id}</strong>
+          <strong className="silo-group-name">{groupDisplayName(group)}</strong>
           <span className="model-badge">{group.aggregator_node_id ? `집계자 ${nameOf(group.aggregator_node_id)}` : '일반 그룹'}</span>
         </div>
         <div className="cleanse-counters">

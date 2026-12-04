@@ -68,15 +68,17 @@ test('일정/대상별 실측 상태와 서버 오류를 렌더링하며 env 값
   const { store, id } = await world()
   store.setState({ liveModelError: '서버 실제 오류', deployments: [{ id: 'schedule', modelId: id, modelLabel: 'm 1.0.0',
     strategy: 'batch', targetSiloIds: [1], targetNodeIds: ['silo-01'], intervalSec: 30, state: 'failed', ts: 'now',
-    isSchedule: true, scheduleActive: false, occurrence: 2, nextDueAt: 'actual-due', env: { APP: 'private-value' },
+    isSchedule: true, scheduleActive: false, occurrence: 2, nextDueAt: '2026-12-04T09:23:00Z', env: { APP: 'private-value' },
     imageId: 'sha256:actual', cleanupPending: true, error: '정리 미확인',
     targets: { 'silo-01': { status: 'failed', endpoint: 'http://silo-01:31001', error_code: 'ValueError' } } }] })
   const { DeploymentTimeline } = await import('@/components/models/DeploymentTimeline')
   const { StrategyForm } = await import('@/components/models/StrategyForm')
   const html = renderToStaticMarkup(<DeploymentTimeline />)
-  expect(html).toContain('silo-01: 실패')
-  expect(html).toContain('http://silo-01:31001')
-  expect(html).toContain('actual-due')
+  expect(html).toContain('사일로1: 실패')
+  expect(html).not.toContain('http://silo-01:31001')
+  expect(html).not.toContain('ValueError')
+  const { shortLocalTime } = await import('@/api/mappers')
+  expect(html).toContain(shortLocalTime('2026-12-04T09:23:00Z'))
   expect(html).toContain('정리 재시도')
   expect(html).toContain('서버 실제 오류')
   expect(html).not.toContain('private-value')

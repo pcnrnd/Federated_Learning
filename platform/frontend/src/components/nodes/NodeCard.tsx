@@ -13,11 +13,11 @@ const STATUS_CLASS: Record<NodeState['status'], string> = {
 }
 
 const STATUS_LABEL: Record<NodeState['status'], string> = {
-  idle: 'IDLE',
-  syncing: 'SYNCING',
-  training: 'TRAINING',
-  uploading: 'UPLOADING',
-  aggregating: 'AGGREGATING',
+  idle: '대기',
+  syncing: '동기화 중',
+  training: '학습 중',
+  uploading: '전송 중',
+  aggregating: '집계 중',
 }
 
 interface NodeCardProps {
@@ -44,7 +44,7 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
 
   const isCutOff = parent !== undefined && !parent.enabled
   const badgeLabel = !node.enabled
-    ? 'DISABLED'
+    ? '비활성'
     : isCutOff
       ? '상위 비활성'
       : node.statusUnavailable
@@ -59,7 +59,7 @@ export function NodeCard({ node, interactive = true, allNodes }: NodeCardProps) 
 
   const sizeLabel = node.metricUnavailable?.size
     ? '—'
-    : `${formatNumber(node.size)} 건 (레코드)`
+    : `${formatNumber(node.size)}건`
   const delayLabel = node.metricUnavailable?.delay ? '—' : `${node.delay} ms`
   const accLabel = node.metricUnavailable?.acc ? '—' : formatPercent(node.acc)
   const lossLabel = node.metricUnavailable?.loss ? '—' : node.loss.toFixed(4)

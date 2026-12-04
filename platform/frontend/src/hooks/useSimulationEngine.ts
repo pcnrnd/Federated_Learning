@@ -284,7 +284,7 @@ export function useSimulationEngine(): {
               .getState()
               .log(
                 'success',
-                `최종 정확도: ${global.accuracy.toFixed(2)}%, 최저 글로벌 오차(Loss): ${global.loss.toFixed(4)}`,
+                `최종 정확도: ${global.accuracy.toFixed(2)}%, 최저 글로벌 오차: ${global.loss.toFixed(4)}`,
               )
             useSimulationStore.setState({ isRunning: false })
             return

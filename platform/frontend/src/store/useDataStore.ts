@@ -1,3 +1,4 @@
+import { shortLocalTime } from '@/api/mappers'
 import { create } from 'zustand'
 import { JOB_STEP_MS, SILO_SEEDS } from '@/constants/simulation'
 import { useSimulationStore } from '@/store/useSimulationStore'
@@ -128,8 +129,8 @@ function depsSatisfied(jobs: Job[], job: Job): boolean {
 }
 
 function initialLiveDraft(): Record<string, string> {
-  return { job_id: '', recipe_name: '', recipe_version: '1.0.0', group_id: '',
-    dataset_label: 'silo-sources', scheduled_at: '', interval_seconds: '', max_occurrences: '',
+  return { job_id: '', recipe_name: '', recipe_version: '', group_id: '',
+    dataset_label: '', scheduled_at: '', interval_seconds: '', max_occurrences: '',
     depends_on: '', max_attempts: '3', retry_backoff_seconds: '5', timeout_seconds: '300', partitions: '4', parallelism: '2' }
 }
 
@@ -157,6 +158,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
     set((s) => ({ livePending: true, liveError: null, mutationEpoch: s.mutationEpoch + 1 }))
     try {
       const d = get().liveDraft
+      if (!d.dataset_label.trim()) throw new Error('로컬 데이터셋을 입력하세요')
       const saved = Object.fromEntries(Object.entries(d).filter(([key]) => !key.startsWith('reschedule:')))
       const body = { ...saved, scheduled_at: d.scheduled_at ? new Date(d.scheduled_at).toISOString() : null,
         depends_on: d.depends_on.split(',').map((s) => s.trim()).filter(Boolean),
@@ -195,7 +197,7 @@ export const useDataStore = create<DataStore>((set, get) => ({
     for (const job of liveCleaningJobs) for (const event of job.events ?? []) {
       if (delivered.has(event.event_id)) continue
       delivered.add(event.event_id)
-      logToConsole('error', `[정제 ${job.jobId}] ${event.message} (${event.at})`)
+      logToConsole('error', `[정제 ${job.jobId}] ${event.message} (${shortLocalTime(event.at)})`)
     }
     set({ dataBySilo, liveCleaningJobs, deliveredEvents: [...delivered] })
   },

@@ -94,15 +94,18 @@ export function StrategyForm({ modelId, packaged }: StrategyFormProps) {
 
       {strategy === 'batch' && (
         <div className="control-group">
-          <label htmlFor="deploy-interval">일괄 배포 주기 (초)</label>
-          <input
-            id="deploy-interval"
-            type="number"
-            className="model-input"
-            min={1}
-            value={intervalSec}
-            onChange={(e) => setIntervalSec(Number(e.target.value))}
-          />
+          <label htmlFor="deploy-interval">일괄 배포 주기</label>
+          <span className="input-with-unit">
+            <input
+              id="deploy-interval"
+              type="number"
+              className="model-input"
+              min={1}
+              value={intervalSec}
+              onChange={(e) => setIntervalSec(Number(e.target.value))}
+            />
+            <span>초</span>
+          </span>
         </div>
       )}
 
@@ -129,7 +132,7 @@ export function StrategyForm({ modelId, packaged }: StrategyFormProps) {
       </div>
 
       <div className="control-group">
-        <label htmlFor="deploy-env">환경변수 (한 줄에 KEY=value)</label>
+        <label htmlFor="deploy-env">환경변수 · 한 줄에 이름=값</label>
         <textarea id="deploy-env" className="model-input" value={envText} rows={3}
           onChange={(event) => setEnvText(event.target.value)} autoComplete="off" />
       </div>

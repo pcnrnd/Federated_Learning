@@ -6,7 +6,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 test('live cleaning 401 preserves the previous result and exposes a failed save', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"detail":"unauthorized"}', { status: 401 })))
   const { useDataStore } = await import('@/store/useDataStore')
-  useDataStore.getState().patchLiveDraft({ job_id: 'saved', recipe_name: 'r', group_id: 'g' })
+  useDataStore.getState().patchLiveDraft({ job_id: 'saved', recipe_name: 'r', recipe_version: '1.0.0', group_id: 'g', dataset_label: 'local' })
   const before = useDataStore.getState().dataBySilo
   expect(await useDataStore.getState().createLiveJob()).toBe(false)
   expect(useDataStore.getState().liveError).toBe('권한이 없어 요청을 처리할 수 없습니다')
@@ -23,7 +23,7 @@ test('live schedule and reschedule send stored times/dependencies and wait for s
   const { useDataStore } = await import('@/store/useDataStore')
   const { useSimulationStore } = await import('@/store/useSimulationStore')
   useSimulationStore.setState({ mockEnabled: false })
-  useDataStore.getState().patchLiveDraft({ job_id: 'j', recipe_name: 'r', group_id: 'g',
+  useDataStore.getState().patchLiveDraft({ job_id: 'j', recipe_name: 'r', recipe_version: '1.0.0', group_id: 'g', dataset_label: 'local',
     depends_on: 'pre, other', scheduled_at: '2026-10-19T01:00:00Z', interval_seconds: '60' })
   expect(await useDataStore.getState().createLiveJob()).toBe(true)
   expect(writes[0].body).toMatchObject({ scheduled_at: '2026-10-19T01:00:00.000Z',

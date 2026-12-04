@@ -234,3 +234,32 @@ test.each(['accuracy', 'throughput_rps', 'latency_ms'])('다른 목록이 비어
   const { DataSourceStatus } = await import('@/components/layout/DataSourceStatus')
   expect(renderToStaticMarkup(<DataSourceStatus />)).not.toContain('실제 데이터가 없습니다')
 })
+
+test('머리말과 사이드바는 최근 학습 측정 및 실제 조회 상태를 반영한다', async () => {
+  const { mode } = await stores()
+  const { GlobalHeader } = await import('@/components/layout/GlobalHeader')
+  const { Sidebar } = await import('@/components/layout/Sidebar')
+  expect(renderToStaticMarkup(<GlobalHeader />)).toContain('최근 학습 데이터 정확도</span><span class="val text-cyan">-')
+  mode.getState().applyLiveSnapshot({ trainingAccuracy: 0 })
+  expect(renderToStaticMarkup(<GlobalHeader />)).toContain('0.00%')
+  for (const [state, text] of [['loading', '조회 중'], ['empty', '조회 완료'], ['ready', '조회 완료'], ['error', '조회 실패']] as const) {
+    mode.getState().setLiveStatus(state)
+    expect(renderToStaticMarkup(<Sidebar />)).toContain(text)
+  }
+})
+
+test('사일로 그룹은 설명이나 공통 이름으로 보이고 로그 태그는 한국어로 보인다', async () => {
+  const { mode, silos } = await stores()
+  const { SiloGroups } = await import('@/components/silos/SiloGroups')
+  const { LogConsole } = await import('@/components/logs/LogConsole')
+  silos.setState({ groups: [
+    { group_id: 'opaque-empty', description: '', member_node_ids: [], aggregator_node_id: null },
+    { group_id: 'opaque-named', description: '학생건강', member_node_ids: [], aggregator_node_id: null },
+  ] })
+  const html = renderToStaticMarkup(<SiloGroups />)
+  expect(html).toContain('class="silo-group-name">사일로 그룹')
+  expect(html).toContain('class="silo-group-name">학생건강')
+  expect(html).not.toContain('opaque-')
+  mode.getState().log('error', '요청을 확인하세요')
+  expect(renderToStaticMarkup(<LogConsole />)).toContain('[오류]')
+})
