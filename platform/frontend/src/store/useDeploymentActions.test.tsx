@@ -86,6 +86,9 @@ test('일정/대상별 실측 상태와 서버 오류를 렌더링하며 env 값
   expect(form).toContain('환경변수')
   expect(form).toContain('서버 설정 불러오기')
   expect(form).toContain('대상 사일로 선택')
+  expect(form).toContain('<label for="deploy-probe">예측 확인 입력</label>')
+  expect(form).toContain('placeholder="입력값을 대괄호로 묶어 입력하세요"')
+  expect(form).toContain('<p class="deploy-hint">입력 스키마가 없는 모델은 확인 입력이 필요합니다.</p>')
 })
 
 test.each(['/api/deployments', '/api/serving-routes/actual/predict', '/api/shadow-deployments'])('validation input/env 값은 사용자 로그로 복사하지 않는다: %s', async (path) => {
