@@ -628,3 +628,34 @@ def test_contribution_rejects_more_rows_after_than_before():
     with pytest.raises(ValidationError):
         ParameterContribution(round_id="r", silo_id="silo-1", sample_count=1, parameters=[1.0],
                               rows_before_cleaning=10, rows_after_cleaning=11)
+
+
+def test_list_drops_model_bodies_but_keeps_fields_the_screen_uses():
+    from fastapi.testclient import TestClient
+
+    from main import app
+
+    model = "A" * 50_000
+    base = {"model_name": "m", "version": "1.0.0", "group_id": "root", "min_contributions": 1,
+            "created_at": "2026-12-04T00:00:00Z", "base_model_b64": model, "base_checksum": "b" * 64}
+    result = {"round_id": "done", "format": "xgb-bagging-v1", "result_id": "r" * 64, "checksum": "c" * 64,
+              "model_sha256": "c" * 64, "parameter_dim": 48, "parameters": [], "total_samples": 30,
+              "features": ["x1"], "target": "y", "model_b64": model, "origins": [{"silo_id": "silo-1"}]}
+    save_training_rounds({
+        "done": {**base, "round_id": "done", "status": "completed", "result": result},
+        "open": {**base, "round_id": "open", "status": "open"},
+    })
+    api = TestClient(app)
+    listed = {r["round_id"]: r for r in api.get("/api/training-rounds").json()}
+    done = listed["done"]
+    assert "model_b64" not in done["result"] and "origins" not in done["result"]
+    assert done["base_model_b64"] is None
+    assert {k: done["result"][k] for k in ("format", "result_id", "model_sha256", "parameter_dim",
+            "parameters", "total_samples", "features", "target")} == {
+        k: result[k] for k in ("format", "result_id", "model_sha256", "parameter_dim",
+                               "parameters", "total_samples", "features", "target")}
+    assert done["base_checksum"] == "b" * 64 and done["status"] == "completed"
+    # 사일로 워커가 학습에 쓰는 시작 모델은 open 라운드 목록에 남는다
+    assert [r["base_model_b64"] for r in api.get("/api/training-rounds?status=open").json()] == [model]
+    # 상세 조회는 그대로 전체를 준다
+    assert api.get("/api/training-rounds/done").json()["result"]["model_b64"] == model

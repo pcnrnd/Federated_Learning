@@ -29,7 +29,21 @@ def list_rounds_endpoint(
         # 사일로 워커(train-loop·LiveWorker)는 status=open으로 학습할 라운드를 찾는다. Flower 라운드는
         # 백엔드가 Flower 실행으로 처리하므로 워커에 보이지 않게 한다 (사일로 이미지는 바꾸지 않음).
         rounds = [r for r in rounds if r.engine != "flower"]
-    return rounds
+    return [_list_item(r) for r in rounds]
+
+
+# 목록에서 빼는 결과 칸: XGBoost 모델 본문과 사일로 원기여. 전체는 /{round_id}/result로 받는다.
+_HEAVY_RESULT_KEYS = ("model_b64", "origins")
+
+
+def _list_item(entry: TrainingRound) -> TrainingRound:
+    """목록 응답에서 큰 모델 본문을 뺀다. 시작 모델(base_model_b64)은 사일로 워커가 쓰는 open 라운드에만 남긴다."""
+    update: dict = {}
+    if entry.result and any(key in entry.result for key in _HEAVY_RESULT_KEYS):
+        update["result"] = {k: v for k, v in entry.result.items() if k not in _HEAVY_RESULT_KEYS}
+    if entry.status != "open" and entry.base_model_b64 is not None:
+        update["base_model_b64"] = None
+    return entry.model_copy(update=update) if update else entry
 
 
 def _reject_flower(round_id: str) -> None:
