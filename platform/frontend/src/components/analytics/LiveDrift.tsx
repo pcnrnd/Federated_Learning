@@ -27,17 +27,31 @@ function Observation({ row, unavailable }: ObservationProps) {
   const label = unavailable ? '갱신 실패 · 현재 판단 불가' : row.state === 'ready' && row.severity ? severityLabel[row.severity] : driftAvailabilityLabel[row.state]
   const level = unavailable || row.state !== 'ready' ? 'warn' : row.severity === 'stable' ? 'ok' : row.severity === 'critical' ? 'alert' : 'warn'
   return <>
-    <h4>{row.model_name}@{row.version} · {siloDisplayName(row.node_id)} · {row.feature}</h4>
-    <p role={row.state !== 'ready' || row.severity !== 'stable' ? 'status' : undefined}>
-      <strong className={`drift-badge drift-badge-${level}`}>{label}</strong> · PSI {unavailable || row.psi === null ? '계산할 수 없음' : row.psi.toFixed(6)}
-    </p>
-    <p>{row.reason}</p>
-    <p>기준 시점: {row.baseline_at ? shortLocalTime(row.baseline_at) : '미선택'}<br />현재 시점: {row.current_at ? shortLocalTime(row.current_at) : '미수집'}</p>
-    <p>기준 N {count(row.baseline_total_count)} / 유효 {count(row.baseline_valid_count)} / 제외 {count(row.baseline_excluded_count)}<br />
-      현재 N {count(row.current_total_count)} / 유효 {count(row.current_valid_count)} / 제외 {count(row.current_excluded_count)}</p>
-    <p>기준 관측 창: {row.baseline_window_start ? shortLocalTime(row.baseline_window_start) : '없음'} ~ {row.baseline_window_end ? shortLocalTime(row.baseline_window_end) : '없음'}<br />
-      현재 관측 창: {row.window_start ? shortLocalTime(row.window_start) : '없음'} ~ {row.window_end ? shortLocalTime(row.window_end) : '없음'}</p>
-    <p>적용 정책: {row.policy ? `v${row.policy.policy_version} · 경고 PSI ${row.policy.warning_threshold} / 경보 PSI ${row.policy.critical_threshold}` : '미설정'}</p>
+    <div className="deploy-card-head">
+      <h4>{row.model_name}@{row.version} · {siloDisplayName(row.node_id)} · {row.feature}</h4>
+      <strong className={`drift-badge drift-badge-${level}`} role={row.state !== 'ready' || row.severity !== 'stable' ? 'status' : undefined}>{label}</strong>
+    </div>
+    {row.reason && <p className="drift-desc">{row.reason}</p>}
+    <div className="model-table-wrapper">
+      <table className="model-table" aria-label="기준·현재 관측 비교">
+        <thead><tr><th scope="col">항목</th><th scope="col">기준</th><th scope="col">현재</th></tr></thead>
+        <tbody>
+          <tr><td>시점</td><td>{row.baseline_at ? shortLocalTime(row.baseline_at) : '미선택'}</td><td>{row.current_at ? shortLocalTime(row.current_at) : '미수집'}</td></tr>
+          <tr><td>전체 표본 수</td><td>{count(row.baseline_total_count)}</td><td>{count(row.current_total_count)}</td></tr>
+          <tr><td>유효 표본 수</td><td>{count(row.baseline_valid_count)}</td><td>{count(row.current_valid_count)}</td></tr>
+          <tr><td>제외 표본 수</td><td>{count(row.baseline_excluded_count)}</td><td>{count(row.current_excluded_count)}</td></tr>
+          <tr>
+            <td>관측 창</td>
+            <td>{row.baseline_window_start ? shortLocalTime(row.baseline_window_start) : '없음'} ~ {row.baseline_window_end ? shortLocalTime(row.baseline_window_end) : '없음'}</td>
+            <td>{row.window_start ? shortLocalTime(row.window_start) : '없음'} ~ {row.window_end ? shortLocalTime(row.window_end) : '없음'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <dl className="deploy-meta">
+      <div><dt>PSI</dt><dd>{unavailable || row.psi === null ? '계산할 수 없음' : row.psi.toFixed(6)}</dd></div>
+      <div><dt>적용 정책</dt><dd>{row.policy ? `v${row.policy.policy_version} · 경고 PSI ${row.policy.warning_threshold} / 경보 PSI ${row.policy.critical_threshold}` : '미설정'}</dd></div>
+    </dl>
     <DistributionCounts row={row} unavailable={unavailable} />
   </>
 }
@@ -47,41 +61,46 @@ function DriftAlerts({ row }: ObservationProps) {
   const pending = useMonitoringStore((state) => state.livePending)
   const ack = useMonitoringStore((state) => state.ackLiveAlert)
   const matching = alerts.filter((alert) => alert.config_id === row.config_id && alert.node_id === row.node_id)
-  return <div aria-label="분포 경고">
-    <h4>경고와 해소 이력</h4>
-    <p>확인은 경고를 읽었다는 뜻입니다. 해소는 적용 기준·정책에 따른 유효한 정상 비교가 확인된 경우에 기록됩니다.</p>
-    {!matching.length && <p>이 대상의 경고가 없습니다.</p>}
-    {matching.map((alert) => <div key={alert.alert_id} className="glass-panel content-card">
-      <p><strong>{statusLabel[alert.status]}</strong> · {severityLabel[alert.severity]} · 정책 v{alert.policy_version}</p>
-      <p>{alert.message} · {siloDisplayName(alert.node_id)} · {alert.feature}</p>
-      <p>발생 {shortLocalTime(alert.triggered_at)}{alert.acked_at && ` / 확인 ${shortLocalTime(alert.acked_at)}`}{alert.resolved_at && ` / 해소 ${shortLocalTime(alert.resolved_at)}`}</p>
+  return <section className="deploy-section" aria-label="분포 경고">
+    <div className="deploy-card-head"><h4>경고와 해소 이력</h4></div>
+    {!matching.length && <p className="deploy-empty">이 대상의 경고가 없습니다.</p>}
+    {matching.map((alert) => <div key={alert.alert_id} className="glass-panel deploy-card">
+      <div className="deploy-card-head">
+        <h4>{severityLabel[alert.severity]} · {statusLabel[alert.status]}</h4>
+        <span className="desc">정책 v{alert.policy_version}</span>
+      </div>
+      <p className="drift-desc">{alert.message} · {siloDisplayName(alert.node_id)} · {alert.feature}</p>
+      <dl className="deploy-meta">
+        <div><dt>발생</dt><dd>{shortLocalTime(alert.triggered_at)}</dd></div>
+        {alert.acked_at && <div><dt>확인</dt><dd>{shortLocalTime(alert.acked_at)}</dd></div>}
+        {alert.resolved_at && <div><dt>해소</dt><dd>{shortLocalTime(alert.resolved_at)}</dd></div>}
+      </dl>
       {alert.status === 'open' && <button className="btn btn-secondary" disabled={pending}
         onClick={() => { void ack(alert.alert_id) }}>확인</button>}
     </div>)}
-  </div>
+  </section>
 }
 
 export function LiveDriftCard({ compact = false }: { compact?: boolean }) {
   const state = useMonitoringStore()
   if (!isLiveConfigured()) return null
   const row = state.liveRows.find((value) => driftScopeKey(value) === state.selectedScope)
-  return <section className="glass-panel content-card" aria-label="데이터 드리프트">
-    {!compact && <>
-    <h3>데이터 드리프트</h3>
-    <p>원시 값 없이 검증된 정제 출력의 공통 히스토그램을 비교합니다. PSI는 백분율이 아닙니다.</p>
-    </>}
+  return <section className="glass-panel deploy-card" aria-label="데이터 드리프트">
+    {!compact && <div className="deploy-card-head"><h4>데이터 드리프트</h4></div>}
     <button className="btn btn-secondary" disabled={state.livePending || state.pollPending}
       onClick={() => { void state.pollLive() }}>새로고침</button>
     {state.liveError && <p role="alert">새로고침을 눌러 다시 조회하세요.</p>}
     {state.pollPending && <p role="status">관측 조회 중…</p>}
     {state.liveRows.length > 0 && <>
-      <label htmlFor="live-drift-scope">모델 · 특성 · 사일로</label>
-      <select id="live-drift-scope" className="model-input" value={state.selectedScope ?? ''} disabled={state.livePending}
-        onChange={(event) => state.selectLiveScope(event.target.value)}>
-        {state.liveRows.map((value) => <option key={driftScopeKey(value)} value={driftScopeKey(value)}>
-          {value.model_name}@{value.version} · {value.feature} · {siloDisplayName(value.node_id)}
-        </option>)}
-      </select>
+      <div className="control-group">
+        <label htmlFor="live-drift-scope">모델 · 특성 · 사일로</label>
+        <select id="live-drift-scope" className="model-input" value={state.selectedScope ?? ''} disabled={state.livePending}
+          onChange={(event) => state.selectLiveScope(event.target.value)}>
+          {state.liveRows.map((value) => <option key={driftScopeKey(value)} value={driftScopeKey(value)}>
+            {value.model_name}@{value.version} · {value.feature} · {siloDisplayName(value.node_id)}
+          </option>)}
+        </select>
+      </div>
       {row && <><Observation row={row} unavailable={Boolean(state.liveError)} /><DriftAlerts row={row} /></>}
     </>}
   </section>

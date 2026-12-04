@@ -2,6 +2,7 @@ import '@/test/currentSnapshotSsr'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { shortLocalTime } from '@/api/mappers'
+import { DriftCard } from '@/components/analytics/DriftCard'
 import { LiveDriftCard, LiveDriftSettings } from '@/components/analytics/LiveDrift'
 import { draftForPolicy, driftScopeKey, emptyDriftDraft } from '@/lib/distributionDrift'
 import { useSimulationStore } from '@/store/useSimulationStore'
@@ -55,11 +56,16 @@ afterEach(() => { releases.splice(0).forEach((release) => release()); vi.restore
 test('PSI·N·버전·관측 창을 표시하고 내부 관측 ID를 숨긴다', async () => {
   await loaded()
   const content = html()
-  for (const value of ['1.200000', 'ridge-model@2.1.0', '사일로1', '기준 N 101', '현재 N 203',
+  for (const value of ['1.200000', 'ridge-model@2.1.0', '사일로1', '<td>전체 표본 수</td><td>101</td><td>203</td>',
+    '<td>유효 표본 수</td><td>100</td><td>200</td>', '<td>제외 표본 수</td><td>1</td><td>3</td>',
     shortLocalTime('2026-10-20T00:11:00Z'), '실제 PSI 임계 초과']) expect(content).toContain(value)
   expect(content).not.toMatch(/baseline-report|current-report|관측 계보|경고 계보/)
   expect(content).not.toContain('90.0%')
-  expect(content).toContain('백분율이 아닙니다')
+  expect(content).not.toContain('확인은 경고를 읽었다는 뜻입니다')
+  const summary = renderToStaticMarkup(<DriftCard />)
+  expect(summary).toContain(`${row.reason} · 사일로1`)
+  store.setState({ liveAlerts: [] })
+  expect(html()).toContain('<p class="deploy-empty">이 대상의 경고가 없습니다.</p>')
 })
 
 test.each(['missing_baseline', 'stale', 'invalid', 'insufficient'] as const)('%s를 정상 PSI0으로 표시하지 않는다', async (state) => {

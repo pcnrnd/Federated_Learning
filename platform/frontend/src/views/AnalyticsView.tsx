@@ -23,7 +23,7 @@ export function AnalyticsView() {
       <div className="glass-panel content-card full-card">
         <div className="card-header">
           <h3>
-            <i className="fa-solid fa-gauge-high" /> 모델 운영 모니터링 (처리량 · 처리시간 · 드리프트)
+            <i className="fa-solid fa-gauge-high" /> 모델 운영 모니터링
           </h3>
         </div>
         <div className="card-body">

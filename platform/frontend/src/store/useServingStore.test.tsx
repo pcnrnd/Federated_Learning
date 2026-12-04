@@ -79,7 +79,9 @@ test('승격 거부와 실제 비교 N/window/역할별 측정 오류는 화면�
   expect(await store.getState().action('promote')).toBe(false)
   expect(store.getState().routes[0].primary_deployment_id).toBe('real-primary')
   const html = renderToStaticMarkup(<ServingRoutesPanel />)
-  for (const value of [shortLocalTime(comparison.window_start), shortLocalTime(comparison.window_end), '실제 gate 미충족', '배포 정보 없음', '예측 차이는 정확도 지표가 아닙니다']) {
+  for (const value of [shortLocalTime(comparison.window_start), shortLocalTime(comparison.window_end), '실제 gate 미충족', '배포 정보 없음',
+    '<dt>동일 요청 비교 수</dt><dd>1</dd>', '<dt>예측 차이 평균</dt><dd>2.000</dd>',
+    '<td>주 모델</td><td>2</td><td>2</td><td>0</td>', '<td>그림자</td><td>2</td><td>1</td><td>1</td>']) {
     expect(html).toContain(value)
   }
   expect(html).not.toContain('real-primary')

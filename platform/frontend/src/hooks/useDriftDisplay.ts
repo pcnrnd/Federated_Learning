@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { MONITOR_PREVIEW_POINTS } from '@/constants/simulation'
 import { driftScopeKey } from '@/lib/distributionDrift'
+import { siloDisplayName } from '@/lib/siloResources'
 import { resolveUiDataMode } from '@/lib/uiMode'
 import { useMonitoringStore } from '@/store/useMonitoringStore'
 import { useSimulationStore } from '@/store/useSimulationStore'
@@ -89,7 +90,7 @@ export function useDriftDisplay(): DriftDisplay {
       level,
       scoreText: row.psi === null ? '—' : `PSI ${psiText}`,
       fillPercent: fill,
-      roundLabel: row.node_id,
+      roundLabel: siloDisplayName(row.node_id),
       description: row.reason || `${row.model_name}@${row.version} · ${row.feature}`,
       showRetrain: level !== 'ok',
       retrainDisabled: true,

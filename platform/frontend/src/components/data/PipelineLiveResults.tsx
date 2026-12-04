@@ -36,9 +36,12 @@ export function PipelineLiveResults() {
   const blocks: ReactNode[] = [
     ...cleaningJobs.map((job) => (
       <ResultBlock key={`c:${job.jobId}`} title={`정제 ${job.jobId} · ${CLEANING_STATUS_LABEL[job.status]} · ${job.progress ?? 0}%`}>
-        <p className="desc">
-          {job.recipe} · {job.datasetLabel} · 입력 {formatNumber(job.totalRowsIn)} → 출력 {formatNumber(job.totalRowsOut)}
-        </p>
+        <dl className="deploy-meta">
+          <div><dt>정제 규칙</dt><dd>{job.recipe}</dd></div>
+          <div><dt>데이터셋</dt><dd>{job.datasetLabel}</dd></div>
+          <div><dt>입력 행 수</dt><dd>{formatNumber(job.totalRowsIn)}</dd></div>
+          <div><dt>출력 행 수</dt><dd>{formatNumber(job.totalRowsOut)}</dd></div>
+        </dl>
         <CounterList counters={job.counters} />
         {job.errors?.map((error) => (
           <p className="text-red" key={error}>

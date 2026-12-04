@@ -92,8 +92,11 @@ export function ServingRoutesPanel() {
       </select>
     </div>
     {route && <>
-      <p className="desc">주 실행 {deploymentLabel(route.primary_deployment_id)} · 그림자 {deploymentLabel(route.shadow_deployment_id)} · 복원용 대기 실행 {deploymentLabel(route.previous_deployment_id)}</p>
-      <p className="desc">대기 실행은 복원용으로 유지됩니다. 경로 종료 후 정리 확인 전까지 실행 참조를 보존합니다.</p>
+      <dl className="deploy-meta">
+        <div><dt>주 실행</dt><dd>{deploymentLabel(route.primary_deployment_id)}</dd></div>
+        <div><dt>그림자</dt><dd>{deploymentLabel(route.shadow_deployment_id)}</dd></div>
+        <div><dt>복원용 대기 실행</dt><dd>{deploymentLabel(route.previous_deployment_id)}</dd></div>
+      </dl>
       <div className="serving-routes-row">
         <input aria-label="그림자 모델 버전" className="model-input" value={version} placeholder="등록된 비교 버전"
           onChange={(event) => setVersion(event.target.value)} />
@@ -121,17 +124,28 @@ export function ServingRoutesPanel() {
       <div className="serving-routes-actions">
         <button type="button" className="model-action deploy" disabled={state.pending || route.status === 'closed' || !inputText.trim()} onClick={predict}>요청 전송</button>
       </div>
-      <p className="desc">입력·예측 값은 저장하지 않습니다. 예측 차이는 정확도 지표가 아닙니다.</p>
       {state.lastResponse && <p className="desc">응답 버전 {state.lastResponse.version} · 입력 {state.lastResponse.input_count}건</p>}
       {state.comparison && <>
-        <p>구간 {shortLocalTime(state.comparison.window_start)} ~ {shortLocalTime(state.comparison.window_end)} · 동일 요청 비교 N={state.comparison.pairs}
-          · 예측 차이 평균 {metric(state.comparison.mean_abs_difference)} · 진행 {state.comparison.pending} · 재시작 중단 {state.comparison.interrupted}</p>
-        <ul>{Object.entries(state.comparison.roles).map(([role, value]) => <li key={role}>
-          {role === 'primary' ? '주 모델' : '그림자'}: 요청 {value.requests} · 성공 {value.successes} · 오류 {value.errors}
-          · 지연 {metric(value.mean_latency_ms)}ms · 완료 {value.completed_requests ?? value.successes + value.errors}건
-          · 완료 시각 창 처리량 {metric(value.throughput_rps)}요청/초
-          · 동일 요청 지연 {metric(state.comparison?.paired_roles[role]?.mean_latency_ms)}ms
-        </li>)}</ul>
+        <dl className="deploy-meta">
+          <div><dt>비교 구간</dt><dd>{shortLocalTime(state.comparison.window_start)} ~ {shortLocalTime(state.comparison.window_end)}</dd></div>
+          <div><dt>동일 요청 비교 수</dt><dd>{state.comparison.pairs}</dd></div>
+          <div><dt>예측 차이 평균</dt><dd>{metric(state.comparison.mean_abs_difference)}</dd></div>
+          <div><dt>진행 중</dt><dd>{state.comparison.pending}</dd></div>
+          <div><dt>재시작 중단</dt><dd>{state.comparison.interrupted}</dd></div>
+        </dl>
+        <div className="model-table-wrapper">
+          <table className="model-table" aria-label="요청 경로 성능 비교">
+            <thead><tr>
+              {['모델', '요청', '성공', '오류', '지연 (ms)', '완료', '완료 시각 창 처리량 (요청/초)', '동일 요청 지연 (ms)'].map((label) => <th key={label} scope="col">{label}</th>)}
+            </tr></thead>
+            <tbody>{Object.entries(state.comparison.roles).map(([role, value]) => <tr key={role}>
+              <td>{role === 'primary' ? '주 모델' : '그림자'}</td>
+              <td>{value.requests}</td><td>{value.successes}</td><td>{value.errors}</td>
+              <td>{metric(value.mean_latency_ms)}</td><td>{value.completed_requests ?? value.successes + value.errors}</td>
+              <td>{metric(value.throughput_rps)}</td><td>{metric(state.comparison?.paired_roles[role]?.mean_latency_ms)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
         <p>{state.comparison.gate_ready ? '관측 기준 충족 · 승격 시 현재 건강 상태를 다시 확인합니다' : state.comparison.gate_reasons.join(' · ')}</p>
       </>}
       <div className="serving-routes-actions">

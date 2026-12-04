@@ -3812,10 +3812,29 @@ span.dep-state-failed.dep-state-badge {
   stroke-linejoin: round;
 }
 
-.recipe-list-table th:last-child,
-.recipe-list-table td:last-child {
-  width: 1%;
-  white-space: nowrap;
+.recipe-list-table {
+  table-layout: fixed;
+}
+
+.recipe-list-table thead th,
+.recipe-list-table tbody td {
+  padding-inline: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.recipe-list-table th:first-child {
+  width: 41%;
+}
+
+.recipe-list-table th:last-child {
+  width: 29%;
+}
+
+.recipe-list-table .model-action {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .input-with-unit {
